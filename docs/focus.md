@@ -52,9 +52,11 @@ Proof: the Atelier Alaa El-Kasry system (a live client), gateling.com itself, an
 
 **Next up (pick one per build weekend):**
 
-- [ ] Run `/seo-research` for the hire-intent niche (EN + AR: "hire a developer for my business",
-      "مبرمج يعمل سيستم لشركتي", "technical partner for startup" and similar). This decides the next SEO phase
-      and finally settles the open Arabic-page decision in `seo-program.md`.
+- [x] Run `/seo-research` for the hire-intent niche (done 2026-11-28, reduced fidelity: no volumes).
+      Report: [`seo-research/hire-intent-technical-partner.md`](seo-research/hire-intent-technical-partner.md).
+      Result: one indexable Arabic page is recommended (owner to confirm); Nafezly joins the marketplace list.
+- [ ] Decide on the report's recommendation, then build "Phase 5H" (Arabic hire-intent page + FAQ with EGP prices)
+      once Mohamed supplies a price range and the atelier screenshots/claims.
 - [ ] Set up a Mostaql profile with portfolio items from the existing case studies; then do the same for Khamsat/Upwork.
 - [ ] Rewrite the gateling.com home and services copy around the technical-partner offer, if the
       research shows the current wording doesn't match how buyers search.
@@ -90,3 +92,6 @@ for a specific weekend. Note that choice in the decision log.
 | 2026-11-28 | Atelier sales killed; Line A (inbound technical partner) becomes the only active line | No owner was interested; calling doesn't fit Mohamed's family time |
 | 2026-11-28 | "Visibility report from your logs" test rejected | Owners won't share logs with a stranger |
 | 2026-11-28 | Fitness coach app logged as a personal idea, parked from business time | It splits a scarce, irregular time budget |
+| 2026-11-28 | **Recommended, awaiting Mohamed's OK:** ship one indexable Arabic hire-intent page (not the full `/ar` tree); Nafezly added to Line A marketplaces | Every hire-intent SERP for Egyptian buyers is Arabic or marketplace-driven; solo developers rank with Arabic service pages. See `seo-research/hire-intent-technical-partner.md` |
+| 2026-11-28 | No published prices on the site or marketplace profiles; quote only after hearing the request | Mohamed's call: price depends on the customer's actual need |
+| 2026-11-28 | Proof = the atelier case study claims (70% admin time, 0 double-bookings, 2 branches) plus year-one usage from the live system (1,478 reservations, EGP 1.44M payments recorded) | Confirmed by Mohamed; numbers read from Alaa El-Kasry's dashboard, details in the research report |
