@@ -60,6 +60,8 @@ Proof: the Atelier Alaa El-Kasry system (a live client), gateling.com itself, an
       + English twin + hreflang + home hero rewrite. Still open: Mohamed reads the Arabic on a phone; Search Console baseline at launch.
 - [ ] Set up a Mostaql profile with portfolio items from the existing case studies; then do the same for Khamsat/Upwork.
       - [x] Mostaql profile drafted (2026-11-28): [`marketplaces/mostaql-profile.md`](marketplaces/mostaql-profile.md). Mohamed still creates the account and pastes it in (checklist at the end of that file).
+      - [x] Nafezly, Upwork and Khamsat drafted (2026-11-28): [`marketplaces/other-profiles.md`](marketplaces/other-profiles.md). Open decisions for Mohamed: Upwork's required hourly rate, and whether to publish Khamsat's one entry service (Khamsat requires a price on every service).
+      - Proof wording: "1,400+ reservations / EGP 1.4M in a year" on profiles and the Arabic page; "about 1,600 / EGP 1.5M since launch" on the case study. Both are true; never say "1,600 in the first year".
 - [ ] Rewrite the gateling.com home and services copy around the technical-partner offer, if the
       research shows the current wording doesn't match how buyers search.
       - [x] Home hero rewritten (2026-11-28, Phase 5H PR). Services page now has a cost FAQ (no prices) with `FAQPage` schema; the rest of the services copy is still to do.
