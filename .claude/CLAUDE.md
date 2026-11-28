@@ -90,7 +90,11 @@ Next.js here is newer than training data: read the relevant page in
 
 - Load a `standards/` file only when the task touches its domain.
 - Load `docs/` project-memory files listed in `docs/STATE.md` — start there, not with a full read.
-- **Current focus (Nov 2026): the business discovery sprint.** For any sales, discovery, outreach, call or Jarvis request, read `docs/STATE.md` then `docs/discovery-sprint.md` before acting. Claude runs this sprint as manager and keeps that doc current.
+- **Stay on the track.** Before planning or starting any work, read `docs/focus.md` and run its
+  track check. If the request belongs to a parked or killed line (or to no line), say so and get
+  Mohamed's confirmation before doing anything; record any switch in its decision log.
+  Active since 2026-11-28: Line A, inbound clients for technical-partner work. The atelier discovery
+  sprint is closed (verdict: kill).
 - Never paste file contents into documentation; reference paths.
 - One source of truth: if two documents could disagree, one of them is wrong — fix the structure.
 

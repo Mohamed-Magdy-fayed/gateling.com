@@ -1,0 +1,92 @@
+# Business focus: the track
+
+**Every session reads this before planning or starting work.** It holds what Mohamed is working
+toward, what was decided and why, and which work is on hold. Update it in the same change that makes it stale.
+
+Last reset: **2026-11-28**.
+
+## The track check (do this first, every session)
+
+1. Find which line below the request belongs to.
+2. If it belongs to **Line A**, or it is a bug or upkeep on something already live, go ahead.
+3. If it belongs to a **parked** line or to nothing on this page, stop before doing any work. Say
+   in one or two lines: "This is off the track (Line X is parked because …). Do you want to switch,
+   or put it on the parked list?" Start only after Mohamed confirms. If he switches, record the
+   switch and the reason under "Decision log" in the same session.
+4. Never quietly reopen something this page marks as killed or parked.
+
+## Constraint that shapes everything: time comes in bursts
+
+Mohamed's side-business time is not fixed. Family takes most weeks, and some weekends are free for
+whole days. A plan that needs daily calls or a fixed daily hour fails here. So:
+
+- **Async channels only.** Nothing that needs him live at a set time (no cold calling).
+- **Two modes, no guilt:**
+
+  | Mode | When | What happens |
+  |---|---|---|
+  | **Family week** | Most weeks | 0–20 min when possible: reply to inbound messages and platform invites. Skipping a week is allowed and isn't a failure. |
+  | **Build weekend** | A free weekend | One finished deliverable from Line A's "next up" list, shipped and logged before the weekend ends. |
+
+- Each session should end with one clear next deliverable, so a free weekend starts without planning.
+
+## Line A (ACTIVE): get inbound clients for technical-partner work
+
+**Goal:** people who are *already looking* for someone to handle their tech find Mohamed and
+start the conversation themselves. Win condition: **the first paid project from an inbound lead.**
+
+**Offer:** a technical partner for small and mid-size businesses: build or fix the system, website or
+automation they need, and own the tech side so the owner doesn't have to.
+Proof: the Atelier Alaa El-Kasry system (a live client), gateling.com itself, and the case studies on the site.
+
+**Channels, in order:**
+
+1. **Freelance marketplaces where buyers post the need:** Mostaql and Khamsat (Arabic market)
+   and Upwork (international). Async: a profile plus a few proposals per build weekend.
+   *Not yet evaluated or set up.*
+2. **gateling.com SEO, aimed at "I need someone to build or handle this" searches.** The SEO program
+   (`seo-program.md`) is the vehicle. The targeting changes: research hire-intent queries
+   instead of atelier-software queries.
+3. **Answering explicit "need a developer / need a system" posts** in Egyptian business groups
+   (Facebook, LinkedIn). Replying to a stated need doesn't count as cold outreach.
+
+**Next up (pick one per build weekend):**
+
+- [ ] Run `/seo-research` for the hire-intent niche (EN + AR: "hire a developer for my business",
+      "مبرمج يعمل سيستم لشركتي", "technical partner for startup" and similar). This decides the next SEO phase
+      and finally settles the open Arabic-page decision in `seo-program.md`.
+- [ ] Set up a Mostaql profile with portfolio items from the existing case studies; then do the same for Khamsat/Upwork.
+- [ ] Rewrite the gateling.com home and services copy around the technical-partner offer, if the
+      research shows the current wording doesn't match how buyers search.
+- [ ] Write one case study about the atelier system as a "what I built for a client" story (proof, not a product pitch).
+
+**Weekly signal to watch:** inbound conversations started (platform invites, site enquiries,
+replies to posts). Nothing else counts as progress for this line.
+
+## Line B (KILLED for sales): atelier SaaS
+
+- **Discovery sprint verdict: kill** (14–28 Nov 2026). Not one owner Mohamed talked to was interested
+  in buying. The booking/double-booking pain was mostly denied. Details are in `discovery-sprint.md`.
+- **Alternative pitch rejected (2026-11-28):** "manager visibility" (top dress, revenue per dress).
+  The free "send me your booking logs and I'll make you a profit report" test was dropped because
+  owners won't hand business logs to a stranger.
+- **What continues:** the existing Atelier Alaa El-Kasry client is served as normal (bugs, upkeep).
+  It serves as proof for Line A.
+- **Parked with it:** SEO Phase 5 (atelier deep pass), atelier sales outreach through Jarvis, the
+  distributor build, the CRM rebuild, registering the legal entity (waits for first income).
+- **Reopen only if** an atelier owner comes in through Line A asking for exactly this.
+
+## Line C (PERSONAL, parked from the business): home fitness coach app
+
+Mohamed wants this for himself first. Idea notes: [`ideas/home-fitness-coach.md`](ideas/home-fitness-coach.md).
+It isn't business work and doesn't compete with Line A for build weekends unless Mohamed says so
+for a specific weekend. Note that choice in the decision log.
+
+## Decision log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-11-14 | Discovery sprint on dress-rental ateliers, phone-first | Validate before building or selling more |
+| 2026-11-28 | Atelier sales killed; Line A (inbound technical partner) becomes the only active line | No owner was interested; calling doesn't fit Mohamed's family time |
+| 2026-11-28 | "Visibility report from your logs" test rejected | Owners won't share logs with a stranger |
+| 2026-11-28 | Fitness coach app logged as a personal idea, parked from business time | It splits a scarce, irregular time budget |
