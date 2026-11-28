@@ -1,6 +1,9 @@
 import { ArrowRightIcon, CheckCircleIcon, StarIcon } from "lucide-react";
 
+import Link from "next/link";
+
 import { LinkButton } from "@/components/general/link-button";
+import { AR_CUSTOM_SYSTEMS_PATH } from "@/lib/locale-twins";
 import { cn } from "@/lib/utils";
 import styles from "./motion.module.css";
 import { MotionCurtain } from "./motion-curtain";
@@ -16,6 +19,8 @@ type Props = {
   ctaContact: string;
   ctaWork: string;
   live: string;
+  /** Label for the link to the indexable Arabic page. */
+  arabicLink: string;
 };
 
 const BARS = [38, 62, 45, 80, 58, 92, 70];
@@ -29,6 +34,7 @@ export function MotionHero({
   ctaContact,
   ctaWork,
   live,
+  arabicLink,
 }: Props) {
   return (
     <>
@@ -149,6 +155,18 @@ export function MotionHero({
                 </LinkButton>
               </span>
             </div>
+
+            <Link
+              href={AR_CUSTOM_SYSTEMS_PATH}
+              hrefLang="ar"
+              lang="ar"
+              className={cn(
+                styles.introLead,
+                "inline-flex text-base font-medium text-primary underline underline-offset-4",
+              )}
+            >
+              {arabicLink}
+            </Link>
           </div>
 
           {/* Product board: flies in from deep space, tilts toward the pointer */}

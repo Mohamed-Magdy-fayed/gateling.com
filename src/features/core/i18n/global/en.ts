@@ -1,4 +1,5 @@
 import homeEn from "@/app/(landing-pages)/_translations/home-en";
+import customSystemsEn from "@/app/(landing-pages)/ar/custom-systems/_translations/custom-systems-en";
 import aboutEn from "@/app/(landing-pages)/about/_translations/about-en";
 import contactEn from "@/app/(landing-pages)/contact/_translations/contact-en";
 import feedbackEn from "@/app/(landing-pages)/feedback/_translations/feedback-en";
@@ -1183,6 +1184,7 @@ export default {
       viewWork: "See the case studies",
     },
     ...servicesEn,
+    ...customSystemsEn,
     ...workEn,
     blogPage: {
       metaTitle: "Blog — Business Automation & Custom Software Insights",

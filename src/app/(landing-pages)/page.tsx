@@ -16,13 +16,12 @@ import { TestimonialsSection } from "./_components/testimonials-section";
 import { WorkPreviewSection } from "./_components/work-preview-section";
 
 export const metadata: Metadata = buildMetadata({
-  // Shares its primary keyword with the H1 ("custom software"). The previous
-  // title — "Software Engineering & Product Design Studio" — was also the
-  // /about H1 verbatim, so the two pages competed for the same phrase while
-  // neither targeted the term buyers actually search.
-  title: "Custom Software Development & Business Automation",
+  // Shares its primary keyword with the H1 ("technical partner"). Phase 5H
+  // moved the hero from "custom software" to the technical-partner offer
+  // (docs/seo-research/hire-intent-technical-partner.md); the title follows it.
+  title: "Technical Partner for Custom Software & Business Systems",
   description:
-    "Custom software and business automation for growing businesses in Egypt & MENA. We build platforms that clear manual chaos and put every decision on live data.",
+    "Your technical partner in Egypt & MENA. We build the custom system, automation or web app your business runs on, and own the tech side so you don't have to.",
   path: "/",
 });
 
@@ -49,6 +48,7 @@ export default async function HomePage() {
         ctaContact={s("publicPages.hero.ctaContact")}
         ctaWork={s("publicPages.hero.ctaWork")}
         live={s("publicPages.hero.liveIndicator")}
+        arabicLink={s("publicPages.hero.arabicPageLink")}
       />
 
       <MotionStatement

@@ -10,6 +10,8 @@ export default {
       "From mapping service blueprints to deploying production code, here is the cross-disciplinary toolkit we use to ship reliable products end to end.",
     heroPrimary: "Book a call",
     heroSecondary: "Browse projects",
+    // Arabic on purpose: the label of the link to the Arabic page.
+    arabicPageLink: "بالعربي: سيستم مخصص لشركتك",
     introTitle: "A Cross-Disciplinary Toolkit for Every Build",
     introDescription:
       "Explore the core service areas and the tools we rely on when leading builds for founders, agencies, and SME teams.",

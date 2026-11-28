@@ -32,6 +32,7 @@ import {
 import { getT } from "@/features/core/i18n/server";
 import { api } from "@/integrations/trpc/server";
 import { canonicalUrl, serializeJsonLd } from "@/lib/json-ld";
+import { AR_CUSTOM_SYSTEMS_PATH } from "@/lib/locale-twins";
 import { buildMetadata, ORG_REF } from "@/lib/seo";
 import { ServiceIcon } from "./_service-icon";
 
@@ -137,6 +138,16 @@ export default async function ServicesPage() {
               {t("publicPages.servicesPage.heroSecondary")}
             </LinkButton>
           </div>
+          <p className="mt-6">
+            <Link
+              href={AR_CUSTOM_SYSTEMS_PATH}
+              hrefLang="ar"
+              lang="ar"
+              className="text-primary text-sm font-medium underline underline-offset-4"
+            >
+              {t("publicPages.servicesPage.arabicPageLink")}
+            </Link>
+          </p>
         </Container>
       </HeroContainer>
 

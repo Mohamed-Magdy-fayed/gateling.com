@@ -25,7 +25,13 @@ import {
 } from "@/features/public-catalog/lib/related-content";
 import { api } from "@/integrations/trpc/server";
 import { breadcrumbJsonLd, canonicalUrl, serializeJsonLd } from "@/lib/json-ld";
-import { buildMetadata, featuredImage, ORG_REF } from "@/lib/seo";
+import { EN_CUSTOM_SYSTEMS_PATH } from "@/lib/locale-twins";
+import {
+  buildMetadata,
+  customSystemsLanguages,
+  featuredImage,
+  ORG_REF,
+} from "@/lib/seo";
 import { ServiceIcon } from "../_service-icon";
 import { serviceLinksFor } from "../_service-links";
 
@@ -47,12 +53,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .catch(() => null);
   if (!service) return {};
 
-  return buildMetadata({
+  const metadata = buildMetadata({
     title: service.title,
     description: service.shortDescription,
     path: `/services/${slug}`,
     image: featuredImage(service.media, service.coverImageUrl),
   });
+  // English twin of the one indexable Arabic page (SEO Phase 5H): emit the
+  // reciprocal hreflang set so Google pairs them.
+  if (slug !== EN_CUSTOM_SYSTEMS_PATH.split("/").pop()) return metadata;
+  return {
+    ...metadata,
+    alternates: { ...metadata.alternates, languages: customSystemsLanguages() },
+  };
 }
 
 async function ServiceDetailContent({ params }: Props) {

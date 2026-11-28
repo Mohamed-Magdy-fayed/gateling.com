@@ -1,4 +1,5 @@
 import homeAr from "@/app/(landing-pages)/_translations/home-ar";
+import customSystemsAr from "@/app/(landing-pages)/ar/custom-systems/_translations/custom-systems-ar";
 import aboutAr from "@/app/(landing-pages)/about/_translations/about-ar";
 import contactAr from "@/app/(landing-pages)/contact/_translations/contact-ar";
 import feedbackAr from "@/app/(landing-pages)/feedback/_translations/feedback-ar";
@@ -1156,6 +1157,7 @@ export default {
       viewWork: "اطلع على دراسات الحالة",
     },
     ...servicesAr,
+    ...customSystemsAr,
     ...workAr,
     blogPage: {
       metaTitle: "المدونة — رؤى أتمتة الأعمال والبرمجيات المخصصة",

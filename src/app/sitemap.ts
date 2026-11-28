@@ -3,6 +3,11 @@ import type { MetadataRoute } from "next";
 import { SOLUTION_VERTICALS } from "@/app/(landing-pages)/solutions/_solutions";
 import { api } from "@/integrations/trpc/server";
 import { absoluteUrl } from "@/lib/json-ld";
+import {
+  AR_CUSTOM_SYSTEMS_PATH,
+  EN_CUSTOM_SYSTEMS_PATH,
+} from "@/lib/locale-twins";
+import { customSystemsLanguages } from "@/lib/seo";
 
 /**
  * Public route set only. CMS/(system-pages), API, and token-gated routes
@@ -30,6 +35,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     staticRoute("/services", "monthly", 0.9),
     staticRoute("/work", "weekly", 0.9),
     staticRoute("/blog", "weekly", 0.8),
+    // The one indexable Arabic page (SEO Phase 5H), paired with its English twin.
+    {
+      ...staticRoute(AR_CUSTOM_SYSTEMS_PATH, "monthly", 0.9),
+      alternates: { languages: customSystemsLanguages() },
+    },
     staticRoute("/about", "monthly", 0.7),
     staticRoute("/contact", "monthly", 0.8),
     staticRoute("/solutions", "monthly", 0.7),
@@ -61,6 +71,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           lastModified: service.updatedAt ?? new Date(),
           changeFrequency: "monthly" as const,
           priority: 0.8,
+          ...(`/services/${service.slug}` === EN_CUSTOM_SYSTEMS_PATH
+            ? { alternates: { languages: customSystemsLanguages() } }
+            : {}),
         }))
       : [];
 
