@@ -58,6 +58,7 @@ Proof: the Atelier Alaa El-Kasry system (a live client), gateling.com itself, an
 - [ ] Decide on the report's recommendation, then build "Phase 5H" (Arabic hire-intent page + FAQ with EGP prices)
       once Mohamed supplies a price range and the atelier screenshots/claims.
 - [ ] Set up a Mostaql profile with portfolio items from the existing case studies; then do the same for Khamsat/Upwork.
+      - [x] Mostaql profile drafted (2026-11-28): [`marketplaces/mostaql-profile.md`](marketplaces/mostaql-profile.md). Mohamed still creates the account and pastes it in (checklist at the end of that file).
 - [ ] Rewrite the gateling.com home and services copy around the technical-partner offer, if the
       research shows the current wording doesn't match how buyers search.
 - [ ] Write one case study about the atelier system as a "what I built for a client" story (proof, not a product pitch).
