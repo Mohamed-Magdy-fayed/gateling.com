@@ -1,6 +1,14 @@
 # Discovery sprint: dress-rental ateliers
 
-Living status of the problem-validation sprint. Update it in the same change that makes it stale.
+> **CLOSED 2026-11-28. Verdict: kill.** Mohamed reports that none of the owners he talked to was
+> interested in buying. A follow-up "manager visibility" pitch (top dress, revenue per dress, built on
+> a free report from the owner's logs) was rejected because owners won't share logs with a stranger.
+> Calling also doesn't fit his time. The active plan is now in [`focus.md`](focus.md).
+> Everything below is kept as the record. Don't run the call plan, and don't reopen the
+> sprint without going through the track check in `focus.md`.
+> Not done yet: the final readout and verdict in the Discovery app (study below) still need setting
+> from the operator's account.
+
 Started 2026-11-14. Owner: Mohamed (operator). Claude runs it as manager: plans each day, delegates
 build work to separate sessions, logs results, and keeps this file, Jarvis and memory in sync.
 
