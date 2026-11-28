@@ -10,7 +10,12 @@ Sources and dates: Google suggest endpoint, Google Trends (geo EG, relative 0-10
    - **Scope:** one indexable Arabic landing page (plus its English twin), self-canonical, `hreflang` pair, `lang="ar" dir="rtl"`. **Not** the full `/ar/*` locale tree (the L-tier job in `seo-program.md`).
    - **This reverses one settled decision.** `seo-program.md` (Phase 1.5, decision 2) says the Arabic tree is `noindex` with an English canonical. That is right for the app's translated pages, wrong for this page. The one page must be indexable. Amend the standing rule in the same change as the page.
 2. **Add Nafezly (`نفذلي`) to Line A's marketplace list.** It appears as a "Breakout" or rising related query on four of the five freelance terms in Trends, and a `nafezly.com` project post ranks #6 for `مبرمج يعمل سيستم لشركتي`. `focus.md` names only Mostaql, Khamsat and Upwork.
-3. **Needs from the owner before the page is written:** a real price range in EGP for a first system, 2-3 real screenshots of the atelier system (with Alaa El-Kasry's OK), and which of "70% admin time saved" / "0 missed callouts" can be quoted as claims.
+3. **Owner answers (2026-11-28):**
+   - **No published price.** Mohamed won't quote a price before hearing the customer's request. Pages and profiles answer the cost question with "it depends on what you need; tell us and we'll quote", and push for the free first call. No EGP ranges anywhere.
+   - **Screenshots:** use the ones already in the published case study (`/work/atelier-alaa-el-kasry`). More can be taken from the live system with the owner's admin account.
+   - **Claims confirmed:** the case study's "70% admin time saved", "0 double-bookings" and "2 branches" can all be quoted.
+   - **Real usage, read from Alaa El-Kasry's live dashboard (29 Nov 2025 - 28 Nov 2026, all branches):** 1,478 reservations; EGP 1.44M in customer payments recorded through the system; 1,312 new customer profiles (1,525 in total); 132 dresses tracked across rental, cleaning and tailoring; 3 staff accounts; 4.8% cancellation rate; outstanding and overdue balances tracked per reservation (EGP 49.7k across 91 open reservations). Quotable form: "سيستم بيدير أكتر من ١٤٠٠ حجز في السنة و١٫٤ مليون جنيه تحصيلات لأتيليه بفرعين" / "runs 1,400+ reservations and EGP 1.4M in payments a year for a two-branch atelier".
+   - **Do not quote** the dashboard's "+2195% vs previous period" (the previous period was before the system went live, so it measures adoption, not business growth), or its net profit (expenses are only partly logged in the system). Never publish customer names or phone numbers from the dashboard.
 
 ## Headline
 
@@ -58,7 +63,7 @@ Opportunity score = Σ (factor 1-5 × weight) per `keyword-research-methods.md`;
 **Brief 1: `/ar/custom-systems` (Arabic, new)**
 - Target: `سيستم مخصص لشركتك`; secondary `برمجة سيستم لشركتي`, `شريك تقني`, `تطوير برمجيات حسب الطلب`.
 - Title (proposal): `سيستم مخصص لشركتك | مبرمج وشريك تقني في مصر | Gateling`. H1: `سيستم مخصص لشركتك، من مبرمج يفهم شغلك`.
-- Outline: what you get (scope list); how it works (discovery call, 6-12 weeks, from the homepage); proof (Atelier Alaa El-Kasry, the Lavida Jungle Play Cafe case, real screenshots and numbers); price range in EGP by size of system (owner to supply); "شريك تقني مش مجرد مبرمج" (we own the tech side); FAQ from real PAA: `كم تكلفة إنشاء تطبيق في مصر`, `كم يكلف إنشاء موقع إلكتروني`, `ازاي اعمل سيستم لشركتي`, `هل بيانات الشركة آمنة`.
+- Outline: what you get (scope list); how it works (discovery call, 6-12 weeks, from the homepage); proof (Atelier Alaa El-Kasry, the Lavida Jungle Play Cafe case, real screenshots and the year-one usage numbers above); cost section with no price ("السعر بيتحدد بعد ما نسمع طلبك", plus the free first call); "شريك تقني مش مجرد مبرمج" (we own the tech side); FAQ from real PAA: `كم تكلفة إنشاء تطبيق في مصر`, `كم يكلف إنشاء موقع إلكتروني`, `ازاي اعمل سيستم لشركتي`, `هل بيانات الشركة آمنة`.
 - Register: Egyptian-leaning professional Arabic, reviewed by Mohamed on a real phone; no machine translation.
 - Structured data: `Service`, `FAQPage`, `BreadcrumbList`, link `provider` to the existing Organization `@id`.
 - Conversion: WhatsApp button + "احجز مكالمة" above the fold on mobile.
@@ -75,7 +80,7 @@ Opportunity score = Σ (factor 1-5 × weight) per `keyword-research-methods.md`;
 **`gateling.com/services` (EN)**
 - Pass: 7 `Service` entities with JSON-LD; clear service cards.
 - Weak: no prices, no FAQ block, no `FAQPage` schema; the Custom Software card is the closest to cluster #1 but has no buyer-language phrasing.
-- Fix order: (1) Arabic page, (2) hero wording, (3) FAQ with EGP ranges on both languages.
+- Fix order: (1) Arabic page, (2) hero wording, (3) FAQ in both languages that answers the cost question without a price (quote after hearing the request).
 
 ## What this means for Line A
 
@@ -84,14 +89,14 @@ Opportunity score = Σ (factor 1-5 × weight) per `keyword-research-methods.md`;
 **Suggested wording (draft; Mohamed to adjust voice)**
 - gateling.com hero, EN: "Your technical partner. We build the system your business runs on, and we own the tech side so you don't have to." Sub: "Custom systems, automation and web apps for small and mid-size businesses in Egypt and MENA."
 - gateling.com hero, AR: "شريكك التقني. بنبني السيستم اللي شركتك محتاجاه، وبنتولى الجانب التقني بدالك."
-- Mostaql title: `مبرمج وشريك تقني: سيستم إدارة مخصص لشركتك` · Mostaql intro first line: "عملت سيستم لأتيليه بفرعين ووفّر ٧٠٪ من وقت الإدارة" (only if the owner confirms the 70% figure).
+- Mostaql title: `مبرمج وشريك تقني: سيستم إدارة مخصص لشركتك` · Mostaql intro first line: "عملت سيستم لأتيليه بفرعين بيدير أكتر من ١٤٠٠ حجز في السنة ووفّر ٧٠٪ من وقت الإدارة" (both figures confirmed by the owner, 2026-11-28).
 - Khamsat gig titles: `سأبرمج لك سيستم إدارة مخصص لشركتك` · `سأؤتمت عمليات شركتك: ربط واتساب والفواتير والتقارير`.
 - Upwork title: `Technical Partner for SMBs | Custom Business Systems, Automation & Web Apps`.
 - Group replies (channel 3): lead with a one-line question about their workflow, then a link to the AR page once it exists.
 
 **Proposed next SEO phase: "Phase 5H" (replaces the parked atelier Phase 5)**
 1. Write and ship the Arabic page above plus its EN twin and `hreflang`, amending the `seo-program.md` rule.
-2. Add a FAQ with EGP ranges to `/services`.
+2. Add a FAQ to `/services` that answers cost questions without a price (quote after the request).
 3. Rewrite the home hero (the "Next up" item in `focus.md` is now supported by this evidence).
 4. Measure: Search Console baseline for the new URL at launch, re-check at 4 and 12 weeks. Expect few impressions: the aim is a handful of qualified enquiries, not traffic.
 Effort: M. Branch `feat/seo-phase-5h-arabic-hire-intent`, off `main`.

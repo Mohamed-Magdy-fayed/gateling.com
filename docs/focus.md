@@ -93,3 +93,5 @@ for a specific weekend. Note that choice in the decision log.
 | 2026-11-28 | "Visibility report from your logs" test rejected | Owners won't share logs with a stranger |
 | 2026-11-28 | Fitness coach app logged as a personal idea, parked from business time | It splits a scarce, irregular time budget |
 | 2026-11-28 | **Recommended, awaiting Mohamed's OK:** ship one indexable Arabic hire-intent page (not the full `/ar` tree); Nafezly added to Line A marketplaces | Every hire-intent SERP for Egyptian buyers is Arabic or marketplace-driven; solo developers rank with Arabic service pages. See `seo-research/hire-intent-technical-partner.md` |
+| 2026-11-28 | No published prices on the site or marketplace profiles; quote only after hearing the request | Mohamed's call: price depends on the customer's actual need |
+| 2026-11-28 | Proof = the atelier case study claims (70% admin time, 0 double-bookings, 2 branches) plus year-one usage from the live system (1,478 reservations, EGP 1.44M payments recorded) | Confirmed by Mohamed; numbers read from Alaa El-Kasry's dashboard, details in the research report |
