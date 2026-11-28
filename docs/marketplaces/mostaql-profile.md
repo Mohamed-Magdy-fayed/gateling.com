@@ -2,7 +2,7 @@
 
 Drafted 2026-11-28 for Line A (`../focus.md`). Sources: `../seo-research/hire-intent-technical-partner.md` (wording and confirmed proof) and the published case studies on gateling.com.
 
-**Rules this draft follows:** no prices or price ranges anywhere (quote only after hearing the request) · numbers in Western digits 0-9 · only confirmed claims (70% admin time, 0 double-bookings, 2 branches, about 1,600 reservations, EGP 1.5M payments recorded) · no customer names or phone numbers in the text.
+**Rules this draft follows:** no prices or price ranges anywhere (quote only after hearing the request) · numbers in Western digits 0-9 · only confirmed claims (70% admin time, 0 double-bookings, 2 branches, 1,400+ reservations and EGP 1.4M payments recorded in 12 months; about 1,600 and EGP 1.5M since launch in Oct 2025) · no customer names or phone numbers in the text.
 
 ---
 
@@ -33,7 +33,7 @@ Mostaql titles are short, so if the field cuts the title, keep the part before t
 Paste as is:
 
 ```
-عملت سيستم لأتيليه بفرعين بيدير أكتر من 1,600 حجز و1.5 مليون جنيه تحصيلات في أول سنة، ووفّر 70% من وقت الإدارة، ومن غير ولا حجز مزدوج.
+عملت سيستم لأتيليه بفرعين بيدير أكتر من 1,400 حجز و1.4 مليون جنيه تحصيلات في السنة، ووفّر 70% من وقت الإدارة، ومن غير ولا حجز مزدوج.
 
 أنا محمد، بنيت أنظمة إدارة مخصصة لشركات ومحلات في مصر. اللي بعمله:
 • سيستم إدارة مخصص لشغلك: حجوزات، عملاء، مخزون، مدفوعات، مصاريف وتقارير للمالك.
@@ -55,7 +55,7 @@ Paste as is:
 **English version (underneath the Arabic):**
 
 ```
-I built a system for a two-branch atelier that, in its first year, handled 1,600+ reservations and EGP 1.5M in recorded payments, saved 70% of admin time, and had 0 double-bookings.
+I built a system for a two-branch atelier that handles 1,400+ reservations and EGP 1.4M in recorded payments a year, saved 70% of admin time, and had 0 double-bookings.
 
 I build custom management systems, automation (WhatsApp, receipts, follow-ups) and web apps for businesses in Egypt. I'm a technical partner, not just a developer: I own the tech side so you can focus on your business.
 
@@ -106,7 +106,7 @@ Image URLs are the media already attached to each published case study. The "lin
 - **Title:** سيستم إدارة لأتيليه تأجير فساتين بفرعين
 - **Description:**
   ```
-  سيستم عملته لأتيليه فساتين بفرعين: حجوزات مع منع الحجز المزدوج، عربون ومدفوعات، حالة كل فستان (تأجير، تنظيف، ترزي، إصلاح)، وإيصالات على واتساب. في أول سنة أدار نحو 1,600 حجز و1.5 مليون جنيه تحصيلات مسجلة، ووفّر 70% من وقت الإدارة، و0 حجز مزدوج.
+  سيستم عملته لأتيليه فساتين بفرعين: حجوزات مع منع الحجز المزدوج، عربون ومدفوعات، حالة كل فستان (تأجير، تنظيف، ترزي، إصلاح)، وإيصالات على واتساب. في سنة واحدة أدار أكتر من 1,400 حجز و1.4 مليون جنيه تحصيلات مسجلة، ووفّر 70% من وقت الإدارة، و0 حجز مزدوج.
   ```
 - **Link:** https://gateling.com/work/atelier-alaa-el-kasry
 - **Images (in order):**
@@ -165,7 +165,7 @@ For posts like "I need a system for my company". Fill the brackets from the buye
 
 فهمت إنك محتاج [سيستم لإدارة ... / برنامج بيتابع ... بدل ما بيتعمل يدوي]. [جملة واحدة بكلامه هو: مثلًا "الحجوزات والمدفوعات دلوقتي على دفتر وواتساب وعايزها في مكان واحد"].
 
-عملت سيستم لأتيليه بفرعين بيدير أكتر من 1,600 حجز و1.5 مليون جنيه تحصيلات في أول سنة، ووفّر 70% من وقت الإدارة، ومن غير ولا حجز مزدوج. تقدر تشوف الشغل والتفاصيل في معرض أعمالي.
+عملت سيستم لأتيليه بفرعين بيدير أكتر من 1,400 حجز و1.4 مليون جنيه تحصيلات في السنة، ووفّر 70% من وقت الإدارة، ومن غير ولا حجز مزدوج. تقدر تشوف الشغل والتفاصيل في معرض أعمالي.
 
 عشان أقولك الصح من غير تخمين، محتاج أعرف:
 1. [مين هيستخدم السيستم، وكام فرع/موظف؟]
