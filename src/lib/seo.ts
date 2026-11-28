@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 
 import { absoluteUrl } from "@/lib/json-ld";
+import {
+  AR_CUSTOM_SYSTEMS_PATH,
+  EN_CUSTOM_SYSTEMS_PATH,
+} from "@/lib/locale-twins";
 
 /**
  * The one place page metadata is assembled.
@@ -73,6 +77,18 @@ export function buildMetadata({
       ...(image ? { images: [image] } : {}),
     },
     ...(noindex ? { robots: { index: false, follow: false } } : {}),
+  };
+}
+
+/**
+ * `alternates.languages` for the Arabic/English custom-systems pair. Both pages
+ * must emit the same set (self + twin + x-default) or Google ignores the pair.
+ */
+export function customSystemsLanguages(): Record<string, string> {
+  return {
+    ar: absoluteUrl(AR_CUSTOM_SYSTEMS_PATH),
+    en: absoluteUrl(EN_CUSTOM_SYSTEMS_PATH),
+    "x-default": absoluteUrl(EN_CUSTOM_SYSTEMS_PATH),
   };
 }
 

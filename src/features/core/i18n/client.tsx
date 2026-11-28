@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   type ComponentProps,
   createContext,
@@ -15,6 +15,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Swap, SwapOff, SwapOn } from "@/components/ui/swap";
 import { mainTranslations } from "@/features/core/i18n/global";
 import { setLocaleCookie } from "@/features/core/i18n/server";
+import { localeTwinPath } from "@/lib/locale-twins";
 import { cn } from "@/lib/utils";
 import { createI18n, type LanguageMessages, LOCALE_COOKIE_NAME } from "./lib";
 
@@ -67,7 +68,16 @@ export function useTranslation<
 
   const [isPending, startTransition] = useTransition();
 
+  const pathname = usePathname();
+
   const setLocale = (newLocale: string) => {
+    // The Arabic/English custom-systems pair are separate URLs: switching
+    // language navigates to the twin instead of refreshing in place (the proxy
+    // pins the Arabic URL to Arabic, so a refresh there would do nothing).
+    const twin =
+      newLocale === "ar" || newLocale === "en"
+        ? localeTwinPath(pathname, newLocale)
+        : null;
     const newDir = newLocale === "ar" ? "rtl" : "ltr";
     document.dir = newDir;
     document.documentElement.setAttribute("dir", newDir);
@@ -76,7 +86,8 @@ export function useTranslation<
 
     startTransition(() => {
       void setLocaleCookie(newLocale).then(() => {
-        router.refresh();
+        if (twin) router.push(twin);
+        else router.refresh();
       });
     });
   };

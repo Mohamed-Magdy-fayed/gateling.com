@@ -4,6 +4,8 @@ import {
   hasPermission,
   updateUserSessionExpiration,
 } from "@/features/core/auth/core";
+import { LOCALE_COOKIE_NAME } from "@/features/core/i18n/lib";
+import { AR_CUSTOM_SYSTEMS_PATH } from "@/lib/locale-twins";
 import { PUBLIC_SITE_PATHS } from "@/features/public-catalog/lib/public-tabs";
 import { getProtectedScreenDefinitionByPathname } from "@/features/system/registry";
 import { isPublishedSlug, type SlugKind } from "@/lib/published-slug";
@@ -22,6 +24,7 @@ const publicRoutes = [
   "/view-dress",
   "/work/",
   "/blog/",
+  AR_CUSTOM_SYSTEMS_PATH,
   "/feedback",
   "/robots.txt",
   "/sitemap.xml",
@@ -86,9 +89,36 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  // `/ar/custom-systems` is Arabic at its own URL. Crawlers send no locale
+  // cookie and a visitor may carry an `en` one, so pin the locale for this
+  // request: the root layout and `getT()` read the cookie, and this is the only
+  // way to make `<html lang dir>` and the copy follow the URL.
+  if (request.nextUrl.pathname === AR_CUSTOM_SYSTEMS_PATH) {
+    if (isPassThrough(response)) {
+      const headers = new Headers(request.headers);
+      headers.set("cookie", withLocaleCookie(request.cookies.getAll(), "ar"));
+      const pinned = NextResponse.next({ request: { headers } });
+      for (const cookie of response.cookies.getAll()) pinned.cookies.set(cookie);
+      response = pinned;
+    }
+  }
+
   await updateUserSessionExpiration(response.cookies);
 
   return response;
+}
+
+/** Cookie header with `NEXT_LOCALE` replaced by `locale`. */
+function withLocaleCookie(
+  cookies: { name: string; value: string }[],
+  locale: string,
+): string {
+  return [
+    ...cookies.filter((c) => c.name !== LOCALE_COOKIE_NAME),
+    { name: LOCALE_COOKIE_NAME, value: locale },
+  ]
+    .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
+    .join("; ");
 }
 
 async function middlewareAuth(request: NextRequest) {

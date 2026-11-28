@@ -10,6 +10,8 @@ export default {
       "From mapping service blueprints to deploying production code, here is the cross-disciplinary toolkit we use to ship reliable products end to end.",
     heroPrimary: "Book a call",
     heroSecondary: "Browse projects",
+    // Arabic on purpose: the label of the link to the Arabic page.
+    arabicPageLink: "بالعربي: سيستم مخصص لشركتك",
     introTitle: "A Cross-Disciplinary Toolkit for Every Build",
     introDescription:
       "Explore the core service areas and the tools we rely on when leading builds for founders, agencies, and SME teams.",
@@ -50,6 +52,23 @@ export default {
       "Book a free 30-minute consultation — we'll diagnose the problem and recommend the right approach.",
     ctaButton: "Get Free Consultation",
     cardCta: "See how it works",
+    faqHeading: "Questions we hear a lot",
+    faqSubheading: "Short answers before you book the free call.",
+    faq1Q: "How much does custom software cost?",
+    faq1A:
+      "There is no single number before we hear your request. The cost follows the size of what you need: how many functions, how many branches and staff, and which other systems it connects to. Tell us about your business on a free call and we send a clear written quote afterwards.",
+    faq2Q: "How long does a project take?",
+    faq2A:
+      "Most systems go from first call to live in 6 to 12 weeks, depending on size. We build in stages, so you see a working version every few weeks instead of waiting for a big reveal.",
+    faq3Q: "Do you work with small and mid-size businesses?",
+    faq3A:
+      "Yes, that is who we build for: owners and operations leads in Egypt and MENA who need a system that fits how they work, without hiring an in-house tech team.",
+    faq4Q: "What happens after the system goes live?",
+    faq4A:
+      "We stay on as your technical partner: we fix faults, handle hosting, backups and updates, and add what you need over time, so the tech side is not on your plate.",
+    faq5Q: "Do we need to prepare anything before the first call?",
+    faq5A:
+      "No. Just be ready to describe how your business runs today and what hurts most. We ask the questions, and we tell you honestly if a custom system is even the right answer.",
   },
   serviceDetailPage: {
     backToServices: "All services",

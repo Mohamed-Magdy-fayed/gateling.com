@@ -7,10 +7,14 @@ export default {
     // ("custom software") in part 1 so the H1 and the page title share it —
     // see docs/seo-blueprint.md. The brand lives in the title tag, the logo,
     // and the Organization schema; it does not need to occupy the H1.
-    headlinePart1: "Custom software",
-    headlinePart2: "that works the way your business works",
+    headlinePart1: "Your technical partner.",
+    headlinePart2:
+      "We build the system your business runs on, and own the tech side so you don't have to.",
     leadText:
-      "We work with founders and operations leads to build custom platforms that clear the manual chaos, keep teams unified, and base every decision on live data.",
+      "Custom systems, automation and web apps for small and mid-size businesses in Egypt and MENA.",
+    // Deliberately Arabic in the English locale: it is the link to the one
+    // indexable Arabic page, labelled in the language it opens in.
+    arabicPageLink: "بالعربي: سيستم مخصص لشركتك",
     benefit1:
       "Strategic discovery that turns your business goals into a clear roadmap",
     benefit2:
