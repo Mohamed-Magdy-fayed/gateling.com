@@ -1,7 +1,6 @@
 import {
   ArrowRightIcon,
   CalendarCheckIcon,
-  ChevronDownIcon,
   ClipboardListIcon,
   HeadsetIcon,
   RocketIcon,
@@ -12,6 +11,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { FaqList, faqPageJsonLd } from "@/components/general/faq-list";
 import { LinkButton } from "@/components/general/link-button";
 import { RelatedContentSection } from "@/components/general/related-content";
 import {
@@ -106,16 +106,7 @@ export default async function CustomSystemsPage() {
       provider: ORG_REF,
       areaServed: "EG",
     },
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      inLanguage: "ar",
-      mainEntity: faqs.map((faq) => ({
-        "@type": "Question",
-        name: faq.question,
-        acceptedAnswer: { "@type": "Answer", text: faq.answer },
-      })),
-    },
+    faqPageJsonLd(faqs, "ar"),
     breadcrumbJsonLd([
       { name: k("breadcrumbHome"), path: "/" },
       { name: k("breadcrumbName"), path: AR_CUSTOM_SYSTEMS_PATH },
@@ -312,25 +303,7 @@ export default async function CustomSystemsPage() {
           <SectionHeader
             heading={<span id="faq-heading">{k("faqHeading")}</span>}
           />
-          <div className="space-y-3">
-            {faqs.map((faq) => (
-              <details
-                key={faq.question}
-                className="group bg-background rounded-xl border shadow-sm"
-              >
-                <summary className="focus-visible:ring-ring flex cursor-pointer list-none items-center justify-between gap-4 rounded-xl p-5 text-start font-semibold outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
-                  <h3 className="text-base font-semibold">{faq.question}</h3>
-                  <ChevronDownIcon
-                    aria-hidden
-                    className="text-muted-foreground size-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                  />
-                </summary>
-                <ProseText size="base" className="px-5 pb-5">
-                  {faq.answer}
-                </ProseText>
-              </details>
-            ))}
-          </div>
+          <FaqList items={faqs} />
         </Container>
       </Section>
 

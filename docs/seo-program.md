@@ -60,7 +60,7 @@ in the same change (non-negotiable #4).
 | 3 | SEO data model + admin control surface | `feat/seo-phase-3-admin-surface` | Not started |
 | 4 | Content engine (`write-project` skill) | `feat/seo-phase-4-content-engine` | Not started |
 | 5 | Atelier deep pass | `feat/seo-phase-5-atelier` | **Parked** 2026-11-28 (atelier sales killed, see `focus.md`). Research kept: `docs/seo-research/dress-rental-atelier-software.md` |
-| 5H | Hire-intent Arabic page + English twin + home hero rewrite (replaces Phase 5 as the active SEO work) | `feat/seo-phase-5h-arabic-hire-intent` | **Built 2026-11-28, PR open, awaiting Mohamed's phone read of the Arabic.** Owner approved 2026-11-28; no prices (quote after the request). Research: `docs/seo-research/hire-intent-technical-partner.md`. Not done: `FAQPage` block on `/services`, Search Console baseline for the new URL (take at launch, re-check at 4 and 12 weeks) |
+| 5H | Hire-intent Arabic page + English twin + home hero rewrite (replaces Phase 5 as the active SEO work) | `feat/seo-phase-5h-arabic-hire-intent` | **Built 2026-11-28, PR open, awaiting Mohamed's phone read of the Arabic.** Owner approved 2026-11-28; no prices (quote after the request). Research: `docs/seo-research/hire-intent-technical-partner.md`. Also shipped: cost FAQ + `FAQPage` schema on `/services`. Not done: Search Console baseline for the new URL (take at launch, re-check at 4 and 12 weeks) |
 | 6 | Remaining vertical pillars | `feat/seo-phase-6-pillars` | Not started |
 | 7 | Crawl performance (`use cache`) | `feat/seo-phase-7-caching` | Not started |
 

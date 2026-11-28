@@ -15,6 +15,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ComponentType } from "react";
 
+import { FaqList, faqPageJsonLd } from "@/components/general/faq-list";
 import { LinkButton } from "@/components/general/link-button";
 import {
   CardHeading,
@@ -104,6 +105,15 @@ export default async function ServicesPage() {
       },
     ];
 
+  const faqs = [1, 2, 3, 4, 5].map((n) => ({
+    question: (t as unknown as (key: string) => string)(
+      `publicPages.servicesPage.faq${n}Q`,
+    ),
+    answer: (t as unknown as (key: string) => string)(
+      `publicPages.servicesPage.faq${n}A`,
+    ),
+  }));
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": services.map((service) => ({
@@ -123,6 +133,11 @@ export default async function ServicesPage() {
         type="application/ld+json"
         // biome-ignore lint/security/noDangerouslySetInnerHtml: structured data
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: structured data
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqPageJsonLd(faqs)) }}
       />
       <HeroContainer>
         <Container className="text-center">
@@ -258,6 +273,20 @@ export default async function ServicesPage() {
               </ContentCard>
             ))}
           </Grid>
+        </Container>
+      </Section>
+
+      <Section variant="alternate" aria-labelledby="services-faq-heading">
+        <Container size="narrow">
+          <SectionHeader
+            heading={
+              <span id="services-faq-heading">
+                {t("publicPages.servicesPage.faqHeading")}
+              </span>
+            }
+            subheading={t("publicPages.servicesPage.faqSubheading")}
+          />
+          <FaqList items={faqs} />
         </Container>
       </Section>
 

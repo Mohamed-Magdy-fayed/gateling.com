@@ -62,7 +62,7 @@ Proof: the Atelier Alaa El-Kasry system (a live client), gateling.com itself, an
       - [x] Mostaql profile drafted (2026-11-28): [`marketplaces/mostaql-profile.md`](marketplaces/mostaql-profile.md). Mohamed still creates the account and pastes it in (checklist at the end of that file).
 - [ ] Rewrite the gateling.com home and services copy around the technical-partner offer, if the
       research shows the current wording doesn't match how buyers search.
-      - [x] Home hero rewritten (2026-11-28, Phase 5H PR). Services page copy and its cost FAQ still to do.
+      - [x] Home hero rewritten (2026-11-28, Phase 5H PR). Services page now has a cost FAQ (no prices) with `FAQPage` schema; the rest of the services copy is still to do.
 - [x] Write one case study about the atelier system as a "what I built for a client" story (proof, not a product pitch).
       Done: `/work/atelier-alaa-el-kasry`, updated 2026-11-28 with the year-one numbers.
 

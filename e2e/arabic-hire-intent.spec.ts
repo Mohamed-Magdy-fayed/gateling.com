@@ -153,3 +153,19 @@ test.describe("English twin", () => {
     expect(alternates.en).toMatch(/\/services\/custom-software-development$/);
   });
 });
+
+test.describe("Services FAQ", () => {
+  test("renders a cost FAQ with FAQPage JSON-LD and no prices", async ({
+    page,
+  }) => {
+    await page.goto("/services");
+    await expect(
+      page.getByRole("heading", { name: "How much does custom software cost?" }),
+    ).toBeVisible();
+    expect(await jsonLdTypes(page)).toContain("FAQPage");
+    const faqText = await page
+      .locator("details")
+      .evaluateAll((els) => els.map((el) => el.textContent ?? "").join(" "));
+    expect(faqText).not.toMatch(/(EGP|\$|£)\s?\d|\d\s?(EGP|USD)/);
+  });
+});
