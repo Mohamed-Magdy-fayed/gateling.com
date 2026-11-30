@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/drizzle", () => ({ db: {} }));
 vi.mock("@/integrations/email", () => ({ sendMail: vi.fn() }));
+vi.mock("@/env/server", () => ({ env: {} }));
 
 import { functions } from "./index";
 

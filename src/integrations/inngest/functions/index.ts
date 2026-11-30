@@ -1,4 +1,5 @@
 import { bookingTriageDigest } from "./booking-triage-digest";
+import { onInboxOutboundRequested, onInboxWebMessage } from "./inbox-outbound";
 import { onBlogPostPublished } from "./on-blog-post-published";
 import { onBookingCancelled } from "./on-booking-cancelled";
 import { onBookingConfirmed } from "./on-booking-confirmed";
@@ -9,6 +10,7 @@ import { onLeadDemoScheduled } from "./on-lead-demo-scheduled";
 import { onLeadStatusChanged } from "./on-lead-status-changed";
 import { onLeadSubmitted } from "./on-lead-submitted";
 import { onMeetingsWebhook } from "./on-meetings-webhook";
+import { onMetaWebhookStored } from "./on-meta-webhook-stored";
 import { onSubscriberCreated } from "./on-subscriber-created";
 import { onUserEmailVerified } from "./on-user-email-verified";
 
@@ -26,4 +28,7 @@ export const functions = [
   onLeadDemoScheduled,
   onMeetingsWebhook,
   onBookingMeetingRequested,
+  onMetaWebhookStored,
+  onInboxOutboundRequested,
+  onInboxWebMessage,
 ];
