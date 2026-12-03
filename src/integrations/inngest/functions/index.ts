@@ -13,6 +13,7 @@ import { onMeetingsWebhook } from "./on-meetings-webhook";
 import { onMetaWebhookStored } from "./on-meta-webhook-stored";
 import { onSubscriberCreated } from "./on-subscriber-created";
 import { onUserEmailVerified } from "./on-user-email-verified";
+import { opsSilenceAlert } from "./ops-silence-alert";
 
 export const functions = [
   onLeadSubmitted,
@@ -31,4 +32,5 @@ export const functions = [
   onMetaWebhookStored,
   onInboxOutboundRequested,
   onInboxWebMessage,
+  opsSilenceAlert,
 ];

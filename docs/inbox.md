@@ -1,6 +1,6 @@
 # WhatsApp inbox and site chat
 
-Admin screen: `/chats`. Code: `src/features/system/inbox/`, widget in `src/features/core/chat-widget/`. Decision: [ADR-0011](decisions/adr-0011-whatsapp-inbox-owns-webhook.md).
+Admin screen: `/chats`. Code: `src/features/system/inbox/`, widget in `src/features/core/chat-widget/`. Decision: [ADR-0012](decisions/adr-0012-whatsapp-inbox-owns-webhook.md).
 
 ## Flow
 1. Meta posts to `/api/webhooks/meta` → stored in `webhook_events` → `meta/webhook.stored` job.

@@ -46,16 +46,30 @@ const createKeySchema = z
     sales: z.boolean(),
     discovery: z.boolean(),
     leads: z.boolean(),
+    ops: z.boolean(),
+    opsIngest: z.boolean(),
   })
   .refine(
-    (value) => value.content || value.sales || value.discovery || value.leads,
+    (value) =>
+      value.content ||
+      value.sales ||
+      value.discovery ||
+      value.leads ||
+      value.ops ||
+      value.opsIngest,
     {
       message: translationKey("systemPages.apiKeysScopeRequired"),
       path: ["sales"],
     },
   );
 
-type KeyScope = "content" | "sales" | "discovery" | "leads";
+type KeyScope =
+  | "content"
+  | "sales"
+  | "discovery"
+  | "leads"
+  | "ops"
+  | "ops_ingest";
 
 type Props = {
   open: boolean;
@@ -82,6 +96,8 @@ export function ApiKeyCreateDialog({ open, onOpenChange }: Props) {
       sales: false,
       discovery: false,
       leads: false,
+      ops: false,
+      opsIngest: false,
     },
     validators: { onSubmit: createKeySchema },
     onSubmit: async ({ value }) => {
@@ -90,6 +106,8 @@ export function ApiKeyCreateDialog({ open, onOpenChange }: Props) {
       if (value.sales) scopes.push("sales");
       if (value.discovery) scopes.push("discovery");
       if (value.leads) scopes.push("leads");
+      if (value.ops) scopes.push("ops");
+      if (value.opsIngest) scopes.push("ops_ingest");
       try {
         const { key } = await createMut.mutateAsync({
           name: value.name,
@@ -227,6 +245,22 @@ export function ApiKeyCreateDialog({ open, onOpenChange }: Props) {
                       <field.BooleanField
                         label={t("systemPages.apiKeysScopeLeads")}
                         description={t("systemPages.apiKeysScopeLeadsHint")}
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField name="ops">
+                    {(field) => (
+                      <field.BooleanField
+                        label={t("systemPages.apiKeysScopeOps")}
+                        description={t("systemPages.apiKeysScopeOpsHint")}
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField name="opsIngest">
+                    {(field) => (
+                      <field.BooleanField
+                        label={t("systemPages.apiKeysScopeOpsIngest")}
+                        description={t("systemPages.apiKeysScopeOpsIngestHint")}
                       />
                     )}
                   </form.AppField>

@@ -12,4 +12,4 @@ const serve = mcpRoute(
   "[api/mcp/discovery]",
 );
 
-export { serve as GET, serve as POST, serve as DELETE };
+export { serve as POST };

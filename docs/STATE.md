@@ -23,11 +23,13 @@ single source for what is active, what is parked or killed, and why.
 |---|---|
 | Sales pipeline (leads, buckets, WhatsApp safety) | [`sales-pipeline.md`](sales-pipeline.md), [`sales-mcp.md`](sales-mcp.md) |
 | Discovery module | [`discovery-mcp.md`](discovery-mcp.md) |
+| Ops monitor (PC status panel on /dashboard, push endpoint, MCP) | [`ops-mcp.md`](ops-mcp.md), [`designs/ops-monitor.md`](designs/ops-monitor.md), [ADR-0011](decisions/adr-0011-ops-monitor-push-model.md) |
+| Ops agent (owns services + dashboard; runbook, add-a-service checklist, inventory, VPS plan) | [`ops-agent.md`](ops-agent.md), [`ops-inventory.yaml`](ops-inventory.yaml), [`ops-vps-migration.md`](ops-vps-migration.md); run with `/ops` |
 | Website content via MCP | [`content-mcp.md`](content-mcp.md) |
 | SEO program | [`seo-program.md`](seo-program.md), [`seo-blueprint.md`](seo-blueprint.md); keyword research runs via `/seo-research`, results in [`seo-research/`](seo-research/) |
 | Architecture and decisions | [`decisions/`](decisions/), [`entity-blueprint.md`](entity-blueprint.md), [`scaling-guide.md`](scaling-guide.md) |
 | Background jobs | [`inngest-offload-policy.md`](inngest-offload-policy.md) |
 | Media uploads | [`media-uploads.md`](media-uploads.md) |
-| WhatsApp inbox, AI/human handoff, site chat | [`inbox.md`](inbox.md), [`decisions/adr-0011-whatsapp-inbox-owns-webhook.md`](decisions/adr-0011-whatsapp-inbox-owns-webhook.md) |
+| WhatsApp inbox, AI/human handoff, site chat | [`inbox.md`](inbox.md), [`decisions/adr-0012-whatsapp-inbox-owns-webhook.md`](decisions/adr-0012-whatsapp-inbox-owns-webhook.md) |
 | Meetings integration | [`meetings-integration.md`](meetings-integration.md) |
 | Deploy facts | Vercel build runs `npm run db:migrate && next build`; merged migrations apply on deploy. Branch flow `feat/*` → `main` (preview retired 2026-11-27; roll back via Vercel or `git revert`). |

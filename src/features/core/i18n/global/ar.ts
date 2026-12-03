@@ -1,6 +1,6 @@
 import homeAr from "@/app/(landing-pages)/_translations/home-ar";
-import customSystemsAr from "@/app/(landing-pages)/ar/custom-systems/_translations/custom-systems-ar";
 import aboutAr from "@/app/(landing-pages)/about/_translations/about-ar";
+import customSystemsAr from "@/app/(landing-pages)/ar/custom-systems/_translations/custom-systems-ar";
 import contactAr from "@/app/(landing-pages)/contact/_translations/contact-ar";
 import feedbackAr from "@/app/(landing-pages)/feedback/_translations/feedback-ar";
 import servicesAr from "@/app/(landing-pages)/services/_translations/services-ar";
@@ -10,6 +10,7 @@ import workAr from "@/app/(landing-pages)/work/_translations/work-ar";
 import authAr from "@/features/core/auth/translations/auth-ar";
 import discoveryAr from "@/features/system/discovery/translations/discovery-ar";
 import inboxAr from "@/features/system/inbox/translations/inbox-ar";
+import opsAr from "@/features/system/ops/translations/ops-ar";
 import salesAr from "@/features/system/sales/translations/sales-ar";
 import { dt, type LanguageMessages } from "../lib";
 
@@ -712,6 +713,14 @@ export default {
     apiKeysScopeLeads: "عملاء التسجيل الذاتي",
     apiKeysScopeLeadsHint:
       "تسمح لنظام أتيليه بإرسال عملاء التسجيل إلى هذا الموقع. تضيف عملاء فقط ولا تقرأ أي شيء.",
+    apiKeysScopeOps: "التشغيل",
+    apiKeysScopeOpsHint:
+      "حالة السيرفرات والجهاز وسجل الأعطال وأرقام الشغل. اديه بس لوكيل بيراقب الشغل بالنيابة عنك.",
+    apiKeysScopeOpsIngest: "تقرير التشغيل",
+    apiKeysOpsIngestAlone:
+      "صلاحية تقرير التشغيل لازم تكون الصلاحية الوحيدة على مفتاحها.",
+    apiKeysScopeOpsIngestHint:
+      "للجهاز اللي بيتراقب: يقدر يبعت تقارير الحالة لهذا الموقع وبس. مبيقرأش أي حاجة.",
     apiKeysScopeRequired: "اختر نوع صلاحية واحدًا على الأقل.",
     apiKeysName: "الاسم",
     apiKeysPrefix: "المفتاح",
@@ -1269,6 +1278,7 @@ export default {
   ...authAr,
   ...aboutAr,
   ...discoveryAr,
+  ...opsAr,
   ...salesAr,
   ...inboxAr,
 } as const satisfies LanguageMessages;

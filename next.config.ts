@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/mcp": ["./docs/content-mcp.md"],
     "/api/mcp/discovery": ["./docs/discovery-mcp.md"],
+    "/api/mcp/ops": ["./docs/ops-mcp.md"],
   },
   images: {
     remotePatterns: [

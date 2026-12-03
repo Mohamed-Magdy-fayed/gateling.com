@@ -5,6 +5,7 @@ import { apiKeysRouter } from "@/features/system/api-keys/server/router";
 import { dashboardRouter } from "@/features/system/dashboard/server";
 import { discoveryRouter } from "@/features/system/discovery/server/router";
 import { inboxRouter } from "@/features/system/inbox/server/router";
+import { opsRouter } from "@/features/system/ops/server/router";
 import { salesRouter } from "@/features/system/sales/server/router";
 import { assertAdminRole } from "@/features/system/shared/staff-access";
 import {
@@ -81,6 +82,7 @@ export const appRouter = createTRPCRouter({
   discovery: discoveryRouter,
   inbox: inboxRouter,
   leads: leadsRouter,
+  ops: opsRouter,
   sales: salesRouter,
   servicesMgmt: servicesMgmtRouter,
   settings: settingsRouter,

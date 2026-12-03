@@ -1,6 +1,6 @@
 import homeEn from "@/app/(landing-pages)/_translations/home-en";
-import customSystemsEn from "@/app/(landing-pages)/ar/custom-systems/_translations/custom-systems-en";
 import aboutEn from "@/app/(landing-pages)/about/_translations/about-en";
+import customSystemsEn from "@/app/(landing-pages)/ar/custom-systems/_translations/custom-systems-en";
 import contactEn from "@/app/(landing-pages)/contact/_translations/contact-en";
 import feedbackEn from "@/app/(landing-pages)/feedback/_translations/feedback-en";
 import servicesEn from "@/app/(landing-pages)/services/_translations/services-en";
@@ -10,6 +10,7 @@ import workEn from "@/app/(landing-pages)/work/_translations/work-en";
 import authEn from "@/features/core/auth/translations/auth-en";
 import discoveryEn from "@/features/system/discovery/translations/discovery-en";
 import inboxEn from "@/features/system/inbox/translations/inbox-en";
+import opsEn from "@/features/system/ops/translations/ops-en";
 import salesEn from "@/features/system/sales/translations/sales-en";
 import { dt, type LanguageMessages } from "../lib";
 
@@ -729,6 +730,14 @@ export default {
     apiKeysScopeLeads: "Self-serve leads",
     apiKeysScopeLeadsHint:
       "Lets the Atelier system send signup leads to this site. It can only add leads; it reads nothing.",
+    apiKeysScopeOps: "Operations",
+    apiKeysScopeOpsHint:
+      "Server and PC status, the incident log and business numbers. Grant only to an agent that monitors the business for you.",
+    apiKeysScopeOpsIngest: "Ops report",
+    apiKeysOpsIngestAlone:
+      "The Ops report access must be the only access on its key.",
+    apiKeysScopeOpsIngestHint:
+      "For the monitored PC: it can push status reports to this site and nothing else. It reads nothing.",
     apiKeysScopeRequired: "Choose at least one kind of access.",
     apiKeysName: "Name",
     apiKeysPrefix: "Key",
@@ -1302,6 +1311,7 @@ export default {
   ...authEn,
   ...aboutEn,
   ...discoveryEn,
+  ...opsEn,
   ...salesEn,
   ...inboxEn,
 } as const satisfies LanguageMessages;

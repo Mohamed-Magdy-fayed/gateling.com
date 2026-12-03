@@ -1,4 +1,4 @@
-# ADR-0011: gateling.com owns the WhatsApp webhook and the AI/human switch
+# ADR-0012: gateling.com owns the WhatsApp webhook and the AI/human switch
 
 - **Date:** 2026-12-01
 - **Status:** accepted
