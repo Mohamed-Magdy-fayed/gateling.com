@@ -23,6 +23,7 @@ workflow already defines.
 | Ship to production, tag, rollback | `/release` |
 | Dependency upgrades / audits | `/deps` |
 | CI, hosting, environment, Docker changes | `/infra` |
+| Running services (Hermes gateway, ngrok, PC monitor), the ops dashboard, adding a monitor, VPS move | `/ops` |
 | Task finished — capture lessons | `/retro` |
 | New or unfamiliar codebase | `/onboard` |
 | Keyword research, "what do X search for", SEO page audit | `/seo-research` |

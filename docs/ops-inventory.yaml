@@ -1,0 +1,124 @@
+# Ops inventory: the single source of truth for what runs, where, and how it is watched.
+# Rules: docs/ops-agent.md. Change a service -> change this file in the same commit.
+# Secret NAMES only, never values. Reconcile with the dashboard (get_ops_overview) every ops session.
+
+last_verified: 2026-12-03   # by: Claude, read from the PC files and PR 94 docs; dashboard not queried yet
+dashboard:
+  url: https://gateling.com/dashboard          # "PC and services" panel, admin only
+  push_endpoint: https://gateling.com/api/ops/report   # key scope ops_ingest
+  mcp: https://gateling.com/api/mcp/ops                # key scope ops (read + notes + ack)
+  stale_after_seconds: 300
+
+hosts:
+  - slug: hermes-pc                  # = source.slug in reports
+    name: "Megz's PC (Hermes)"
+    os: Windows 11
+    hermes_home: C:\Users\moham\AppData\Local\hermes
+    service_dir: C:\Users\moham\AppData\Local\hermes\gateway-service
+    apps_dir: G:\apps
+    status: active
+    reports_every_seconds: 30
+    push_key: "monitor-config.json -> ops_key (scope ops_ingest; value never written anywhere else)"
+  - slug: hermes-vps                 # planned, see docs/ops-vps-migration.md
+    status: planned
+
+services:        # rows that appear on the dashboard for host hermes-pc
+  - key: monitor
+    name: Hermes Monitor
+    kind: monitor
+    host: hermes-pc
+    what: Supervisor. Runs the lead-alert job, health-checks gateway and ngrok, heals them, reads business numbers, pushes to the dashboard, WhatsApps Megz on changes.
+    start: scheduled task Hermes_Monitor (runs python in a visible console window titled "Hermes Monitor")
+    code: gateway-service\hermes-monitor.py        # NOT in git yet
+    see: the console window; gateway-service\monitor.log; gateway-service\status.json
+    restart: Stop-ScheduledTask Hermes_Monitor; Start-ScheduledTask Hermes_Monitor
+    visible: true
+    alert: true
+    dashboard: true
+  - key: gateway
+    name: Hermes gateway
+    kind: gateway
+    host: hermes-pc
+    what: Receives WhatsApp messages (Cloud API on :8090, plus the personal self-chat bridge) and runs the sales bot.
+    start: scheduled task Hermes_Gateway (wscript Hermes_Gateway.vbs -> hermes gateway run, at logon)
+    code: hermes-agent (upstream Nous Research) with two local patches, see below
+    see: gateway_state.json; logs\gateway.log
+    restart: monitor heals it via schtasks /run /tn Hermes_Gateway (5 min cooldown); or hermes gateway restart
+    visible: true   # window state 7 (minimised, not hidden)
+    alert: true
+    dashboard: true
+    healthy_when: pid alive and platforms.whatsapp_cloud == connected
+  - key: ngrok
+    name: ngrok tunnel
+    kind: tunnel
+    host: hermes-pc
+    what: Static public URL that Meta delivers WhatsApp webhooks to, forwarding to :8090.
+    start: scheduled task Hermes_Ngrok (start-ngrok.ps1, minimised window)
+    domain: unfiercely-elvina-tubularly.ngrok-free.dev     # also set in Meta's webhook config; never change silently
+    see: http://127.0.0.1:4040/api/tunnels; gateway-service\ngrok.log
+    restart: monitor heals via schtasks /run /tn Hermes_Ngrok
+    visible: true
+    alert: true
+    dashboard: true
+  - key: lead-alert
+    name: Lead-alert job
+    kind: job
+    host: hermes-pc
+    what: Every 3 minutes WhatsApps Megz when a lead starts a chat, plus an idle summary after 10 minutes; retries until Meta accepts.
+    start: run in-process by the monitor every 180 s (python lead-alert.py)
+    code: gateway-service\lead-alert.py            # NOT in git yet
+    see: gateway-service\lead-alert.log; lead-alert-state.json
+    visible: true   # it is a step in the monitor window, not a separate task
+    alert: true
+    dashboard: true
+    interval_seconds: 180
+
+metrics_reported:   # numbers only, from the monitor
+  - chatsToday
+  - chatsTotal
+  - messagesToday
+  - botRepliesToday
+  - chatsAwaitingAlert
+  - alertsSent
+  - alertsFailed
+templates_reported:
+  - name: lead_alert
+    status_as_of_2026-12-03: PENDING   # Meta approval; until APPROVED, alerts only deliver within 24 h of Megz's last message
+
+scheduled_tasks:    # Windows Task Scheduler on hermes-pc
+  - name: Hermes_Gateway
+    state: Ready
+  - name: Hermes_Monitor
+    state: Running
+  - name: Hermes_Ngrok
+    state: Running
+  - name: Hermes_LeadAlert
+    state: Disabled      # replaced by the monitor running the job; leave disabled, do not delete without asking
+
+external:
+  - what: Meta app "Gateling"
+    id: "2100341283953758"
+    owner_action: ask Megz before any change
+  - what: WhatsApp Business Account "Gateling - بُوَيْب"
+    waba_id: "1679526380378562"
+    phone_number_id: "1513300725198990"
+    owner_action: ask Megz before any change (templates, webhook, number)
+  - what: gateling.com (Vercel + Postgres)
+    note: hosts the dashboard and ingest; not itself monitored yet (known gap)
+
+local_patches:      # a `hermes update` overwrites these; re-apply and re-verify after every update
+  - file: plugins\platforms\whatsapp\adapter.py
+    purpose: retry without CREATE_BREAKAWAY_FROM_JOB on PermissionError (WinError 5)
+  - file: plugins\platforms\whatsapp_cloud\adapter.py
+    purpose: BSUID-PATCH, handle username-users who arrive with from_user_id and no phone
+
+secrets:            # names and locations only
+  - name: ops_ingest key
+    where: gateway-service\monitor-config.json (ops_key)
+    created_in: gateling.com /settings -> API keys (MCP)
+  - name: WhatsApp Cloud access token, WABA id, webhook secrets
+    where: hermes .env (WHATSAPP_CLOUD_*)
+  - name: ngrok authtoken
+    where: ngrok's own config on the PC
+  - name: OpenRouter key
+    where: hermes .env / config.yaml
