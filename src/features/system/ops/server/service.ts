@@ -41,6 +41,8 @@ const PRUNE_ONE_IN = 60;
 /** The same reported message from the same service inside this window is one event. */
 const EVENT_DEDUPE_MINUTES = 60;
 const MAX_HISTORY_POINTS = 200;
+/** Event kind written once per silence episode; the alert job dedupes on it. */
+export const SILENCE_EVENT_KIND = "silence";
 const OPEN_ISSUES_LIMIT = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Floors that keep a leaked push key from filling the database. */
@@ -150,11 +152,11 @@ export async function ingestReport(
       createdBy: string;
     }> = [];
 
-    if (
-      source.lastReportAt &&
+    const wasStale =
+      source.lastReportAt != null &&
       sourceFreshness(source.lastReportAt, source.staleAfterSeconds, now) ===
-        "stale"
-    ) {
+        "stale";
+    if (wasStale && source.lastReportAt) {
       const minutes = Math.round(
         (now.getTime() - source.lastReportAt.getTime()) / 60_000,
       );
@@ -239,6 +241,20 @@ export async function ingestReport(
             eq(OpsEventsTable.sourceId, source.id),
             inArray(OpsEventsTable.serviceKey, recovered),
             eq(OpsEventsTable.kind, "transition"),
+            isNull(OpsEventsTable.ackedAt),
+          ),
+        );
+    }
+
+    // Coming back after silence closes the silence alert's open event.
+    if (wasStale) {
+      await tx
+        .update(OpsEventsTable)
+        .set({ ackedAt: now })
+        .where(
+          and(
+            eq(OpsEventsTable.sourceId, source.id),
+            eq(OpsEventsTable.kind, SILENCE_EVENT_KIND),
             isNull(OpsEventsTable.ackedAt),
           ),
         );
@@ -655,4 +671,74 @@ function toEventView(
     createdBy: event.createdBy,
     acknowledged: event.ackedAt != null,
   };
+}
+
+export type SilentSource = {
+  id: string;
+  slug: string;
+  name: string;
+  lastReportAt: Date;
+  silentMinutes: number;
+};
+
+/**
+ * Sources that went silent and have not been alerted about yet. One alert per
+ * silence episode: an episode ends when the source reports again, so a
+ * "silence" event newer than the last report means it was already handled.
+ * Sources that never reported are not silent, they are new.
+ */
+export async function findUnalertedSilentSources(
+  db: Db,
+  now: Date = new Date(),
+): Promise<SilentSource[]> {
+  const sources = await db.select().from(OpsSourcesTable);
+  const silent: SilentSource[] = [];
+  for (const source of sources) {
+    if (
+      !source.lastReportAt ||
+      sourceFreshness(source.lastReportAt, source.staleAfterSeconds, now) !==
+        "stale"
+    ) {
+      continue;
+    }
+    const [alreadyAlerted] = await db
+      .select({ id: OpsEventsTable.id })
+      .from(OpsEventsTable)
+      .where(
+        and(
+          eq(OpsEventsTable.sourceId, source.id),
+          eq(OpsEventsTable.kind, SILENCE_EVENT_KIND),
+          gte(OpsEventsTable.at, source.lastReportAt),
+        ),
+      )
+      .limit(1);
+    if (alreadyAlerted) continue;
+    silent.push({
+      id: source.id,
+      slug: source.slug,
+      name: source.name,
+      lastReportAt: source.lastReportAt,
+      silentMinutes: Math.round(
+        (now.getTime() - source.lastReportAt.getTime()) / 60_000,
+      ),
+    });
+  }
+  return silent;
+}
+
+/** Logs that the owner was alerted; it stays open on the dashboard until the source returns or is acknowledged. */
+export async function recordSilenceAlert(
+  db: Db,
+  source: SilentSource,
+  now: Date = new Date(),
+): Promise<void> {
+  await db.insert(OpsEventsTable).values({
+    sourceId: source.id,
+    serviceKey: null,
+    level: "error",
+    kind: SILENCE_EVENT_KIND,
+    message: `${source.name} has been silent for ${source.silentMinutes} min; owner alerted by email.`,
+    at: now,
+    createdBy: "system",
+  });
 }

@@ -29,7 +29,7 @@ export const OpsEventsTable = pgTable(
       .references(() => OpsSourcesTable.id, { onDelete: "cascade" }),
     serviceKey: varchar({ length: 64 }),
     level: opsEventLevelEnum().notNull(),
-    /** transition | reported | recovered | note */
+    /** transition | reported | recovered | silence | note */
     kind: varchar({ length: 32 }).notNull(),
     message: text().notNull(),
     at: timestamp({ withTimezone: true }).notNull().defaultNow(),

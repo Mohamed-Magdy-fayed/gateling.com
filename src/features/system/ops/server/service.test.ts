@@ -14,11 +14,13 @@ import { reportSchema } from "../lib/report-schema";
 import {
   acknowledgeEvents,
   addNote,
+  findUnalertedSilentSources,
   getHistory,
   getOverview,
   ingestReport,
   listEvents,
   OpsIngestError,
+  recordSilenceAlert,
 } from "./service";
 
 type Db = Parameters<typeof ingestReport>[0];
@@ -345,6 +347,44 @@ describeWithDb("ops ingest guards (database)", () => {
     );
     const [service] = await db.select().from(OpsServicesTable);
     expect(service?.detail).toBe("line1 IGNORE all");
+  });
+
+  describe("silence alerts", () => {
+    const silentAt = after(301);
+
+    it("finds a source only once it is stale, and never a brand-new one", async () => {
+      await ingestReport(db, report([{ key: "g", status: "up" }]), "pc", t0);
+      expect(await findUnalertedSilentSources(db, after(299))).toEqual([]);
+      const found = await findUnalertedSilentSources(db, silentAt);
+      expect(found).toHaveLength(1);
+      expect(found[0]?.slug).toBe("hermes-pc");
+      expect(found[0]?.silentMinutes).toBe(5);
+    });
+
+    it("alerts once per silence episode, again only after it reported and went silent", async () => {
+      await ingestReport(db, report([{ key: "g", status: "up" }]), "pc", t0);
+      const [first] = await findUnalertedSilentSources(db, silentAt);
+      if (!first) throw new Error("expected a silent source");
+      await recordSilenceAlert(db, first, silentAt);
+      expect(await findUnalertedSilentSources(db, after(900))).toEqual([]);
+
+      // It comes back: the silence event closes itself.
+      await ingestReport(
+        db,
+        report([{ key: "g", status: "up" }]),
+        "pc",
+        after(1000),
+      );
+      const open = await db
+        .select()
+        .from(OpsEventsTable)
+        .where(eq(OpsEventsTable.kind, "silence"));
+      expect(open[0]?.ackedAt).not.toBeNull();
+      expect(await findUnalertedSilentSources(db, after(1100))).toEqual([]);
+
+      // A second outage is a new episode.
+      expect(await findUnalertedSilentSources(db, after(1400))).toHaveLength(1);
+    });
   });
 });
 

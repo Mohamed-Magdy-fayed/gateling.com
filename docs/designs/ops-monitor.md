@@ -40,6 +40,6 @@ Owner ◄── /dashboard OpsStatusCard (admin, refetch 30 s) ─────�
 ```
 
 ## Follow-ups (not built)
-- Alert on silence or a `critical` state (WhatsApp/email), via an Inngest scheduled function.
+- ~~Alert on silence~~ built: `ops-silence-alert` emails once per outage (see `ops-mcp.md`). Still open: alert on a `critical` state from the site.
 - Per-metric sparklines on the panel from `get_ops_history` data.
 - More sources (the production site, Vercel cron health) reporting through the same endpoint.
