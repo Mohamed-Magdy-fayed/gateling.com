@@ -8,4 +8,4 @@ import { buildSalesMcpServer } from "@/features/system/sales/server/mcp-server";
  */
 const serve = mcpRoute("sales", buildSalesMcpServer, "[api/mcp/sales]");
 
-export { serve as GET, serve as POST, serve as DELETE };
+export { serve as POST };
