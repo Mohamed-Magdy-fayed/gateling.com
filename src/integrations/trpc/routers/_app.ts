@@ -4,6 +4,7 @@ import { LOCALE_COOKIE_NAME } from "@/features/core/i18n/lib";
 import { apiKeysRouter } from "@/features/system/api-keys/server/router";
 import { dashboardRouter } from "@/features/system/dashboard/server";
 import { discoveryRouter } from "@/features/system/discovery/server/router";
+import { inboxRouter } from "@/features/system/inbox/server/router";
 import { opsRouter } from "@/features/system/ops/server/router";
 import { salesRouter } from "@/features/system/sales/server/router";
 import { assertAdminRole } from "@/features/system/shared/staff-access";
@@ -79,6 +80,7 @@ export const appRouter = createTRPCRouter({
   caseStudies: caseStudiesRouter,
   dashboard: dashboardRouter,
   discovery: discoveryRouter,
+  inbox: inboxRouter,
   leads: leadsRouter,
   ops: opsRouter,
   sales: salesRouter,

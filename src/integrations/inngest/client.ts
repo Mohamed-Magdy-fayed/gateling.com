@@ -77,3 +77,19 @@ export const meetingsWebhookReceivedEvent = eventType(
     }),
   },
 );
+
+/** A verified Meta delivery was stored in `webhook_events`; turn it into inbox rows. */
+export const metaWebhookStoredEvent = eventType("meta/webhook.stored", {
+  schema: z.object({ webhookEventId: z.string() }),
+});
+
+/** An admin reply is saved as `pending`; send it through the WhatsApp Cloud API. */
+export const inboxOutboundRequestedEvent = eventType(
+  "inbox/outbound.requested",
+  { schema: z.object({ messageId: z.string() }) },
+);
+
+/** A signed-in visitor wrote in the site widget; ask the AI to answer unless a human owns the chat. */
+export const inboxWebMessageEvent = eventType("inbox/web-message", {
+  schema: z.object({ conversationId: z.string(), messageId: z.string() }),
+});

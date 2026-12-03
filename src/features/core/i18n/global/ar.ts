@@ -1,6 +1,6 @@
 import homeAr from "@/app/(landing-pages)/_translations/home-ar";
-import customSystemsAr from "@/app/(landing-pages)/ar/custom-systems/_translations/custom-systems-ar";
 import aboutAr from "@/app/(landing-pages)/about/_translations/about-ar";
+import customSystemsAr from "@/app/(landing-pages)/ar/custom-systems/_translations/custom-systems-ar";
 import contactAr from "@/app/(landing-pages)/contact/_translations/contact-ar";
 import feedbackAr from "@/app/(landing-pages)/feedback/_translations/feedback-ar";
 import servicesAr from "@/app/(landing-pages)/services/_translations/services-ar";
@@ -9,6 +9,7 @@ import deliverySolutionsAr from "@/app/(landing-pages)/solutions/delivery/_trans
 import workAr from "@/app/(landing-pages)/work/_translations/work-ar";
 import authAr from "@/features/core/auth/translations/auth-ar";
 import discoveryAr from "@/features/system/discovery/translations/discovery-ar";
+import inboxAr from "@/features/system/inbox/translations/inbox-ar";
 import opsAr from "@/features/system/ops/translations/ops-ar";
 import salesAr from "@/features/system/sales/translations/sales-ar";
 import { dt, type LanguageMessages } from "../lib";
@@ -532,6 +533,7 @@ export default {
     navDiscovery: "الاستكشاف",
     navBookings: "الحجوزات",
     navSubscribers: "المشتركون",
+    navChats: "المحادثات",
     navUsers: "المستخدمون",
     navBranches: "الفروع",
     navSettings: "الإعدادات",
@@ -548,6 +550,7 @@ export default {
     breadcrumbDiscovery: "الاستكشاف",
     breadcrumbBookings: "الحجوزات",
     breadcrumbSubscribers: "المشتركون",
+    breadcrumbChats: "المحادثات",
     breadcrumbUsers: "المستخدمون",
     breadcrumbBranches: "الفروع",
     breadcrumbSettings: "الإعدادات",
@@ -1277,4 +1280,5 @@ export default {
   ...discoveryAr,
   ...opsAr,
   ...salesAr,
+  ...inboxAr,
 } as const satisfies LanguageMessages;

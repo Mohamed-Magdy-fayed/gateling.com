@@ -1,6 +1,6 @@
 import homeEn from "@/app/(landing-pages)/_translations/home-en";
-import customSystemsEn from "@/app/(landing-pages)/ar/custom-systems/_translations/custom-systems-en";
 import aboutEn from "@/app/(landing-pages)/about/_translations/about-en";
+import customSystemsEn from "@/app/(landing-pages)/ar/custom-systems/_translations/custom-systems-en";
 import contactEn from "@/app/(landing-pages)/contact/_translations/contact-en";
 import feedbackEn from "@/app/(landing-pages)/feedback/_translations/feedback-en";
 import servicesEn from "@/app/(landing-pages)/services/_translations/services-en";
@@ -9,6 +9,7 @@ import deliverySolutionsEn from "@/app/(landing-pages)/solutions/delivery/_trans
 import workEn from "@/app/(landing-pages)/work/_translations/work-en";
 import authEn from "@/features/core/auth/translations/auth-en";
 import discoveryEn from "@/features/system/discovery/translations/discovery-en";
+import inboxEn from "@/features/system/inbox/translations/inbox-en";
 import opsEn from "@/features/system/ops/translations/ops-en";
 import salesEn from "@/features/system/sales/translations/sales-en";
 import { dt, type LanguageMessages } from "../lib";
@@ -546,6 +547,7 @@ export default {
     navDiscovery: "Discovery",
     navBookings: "Bookings",
     navSubscribers: "Subscribers",
+    navChats: "Chats",
     navUsers: "Users",
     navBranches: "Branches",
     navSettings: "Settings",
@@ -562,6 +564,7 @@ export default {
     breadcrumbDiscovery: "Discovery",
     breadcrumbBookings: "Bookings",
     breadcrumbSubscribers: "Subscribers",
+    breadcrumbChats: "Chats",
     breadcrumbUsers: "Users",
     breadcrumbBranches: "Branches",
     breadcrumbSettings: "Settings",
@@ -1310,4 +1313,5 @@ export default {
   ...discoveryEn,
   ...opsEn,
   ...salesEn,
+  ...inboxEn,
 } as const satisfies LanguageMessages;

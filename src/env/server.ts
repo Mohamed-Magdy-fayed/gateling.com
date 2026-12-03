@@ -46,6 +46,18 @@ export const env = createEnv({
     META_APP_SECRET: z.string().min(1).optional(),
     META_WEBHOOK_VERIFY_TOKEN: z.string().min(16).optional(),
 
+    // WhatsApp Cloud API sending (admin inbox replies). The token is a
+    // system-user token with whatsapp_business_messaging; the phone number id
+    // is the Cloud API id of the Gateling number, not the number itself.
+    WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
+    WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).optional(),
+
+    // Hermes (the AI agent). The inbox forwards signed Meta deliveries here
+    // while a conversation's owner is `ai`, and asks it for web-chat replies.
+    HERMES_WEBHOOK_URL: z.url().optional(),
+    HERMES_WEB_CHAT_URL: z.url().optional(),
+    HERMES_WEB_CHAT_TOKEN: z.string().min(1).optional(),
+
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
