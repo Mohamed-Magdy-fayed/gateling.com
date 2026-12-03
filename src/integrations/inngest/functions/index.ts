@@ -11,6 +11,7 @@ import { onLeadSubmitted } from "./on-lead-submitted";
 import { onMeetingsWebhook } from "./on-meetings-webhook";
 import { onSubscriberCreated } from "./on-subscriber-created";
 import { onUserEmailVerified } from "./on-user-email-verified";
+import { opsSilenceAlert } from "./ops-silence-alert";
 
 export const functions = [
   onLeadSubmitted,
@@ -26,4 +27,5 @@ export const functions = [
   onLeadDemoScheduled,
   onMeetingsWebhook,
   onBookingMeetingRequested,
+  opsSilenceAlert,
 ];

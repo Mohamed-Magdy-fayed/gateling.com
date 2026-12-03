@@ -57,6 +57,7 @@ app sends itself; `functions/index.test.ts` guards `user/registered`.
 - `on-booking-cancelled.ts` — delete the Meetings room, notify the other party
 - `on-booking-meeting-requested.ts` — provision a room for a confirmed booking that has none (no emails)
 - `on-lead-demo-scheduled.ts` — provision / move the prospect's demo room
+- `ops-silence-alert.ts` — every 5 min: email the owner once per outage when an ops source stops reporting
 - `on-meetings-webhook.ts` — `meeting.ended` with a guest → booking `completed`
 
 External HTTP to Meetings goes through `src/integrations/meetings` (registry block — see `docs/meetings-integration.md`) and only ever runs inside these functions.

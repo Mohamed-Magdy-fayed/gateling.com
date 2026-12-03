@@ -48,6 +48,15 @@ A pushing machine cannot say "I'm dead", so the server judges silence at read ti
 Overall state per source: `empty` (never reported) → `stale` → `critical` (any `down`) →
 `attention` (any `degraded`/`late`) → `ok`.
 
+## Silence alert
+
+A machine that stops pushing cannot warn anyone, and its own WhatsApp alerts run on the same machine.
+So the site checks too: Inngest function `ops-silence-alert` (cron every 5 min) emails the contact
+address (`getContactEmail`) when a source has been stale. **One email per outage**: it writes an
+`error` event of kind `silence` (open on the dashboard), and the next report from the source closes
+it and re-arms the alert. Email only; the site holds no WhatsApp credentials. Worst-case latency is
+`staleAfterSeconds` + 5 min.
+
 ## Report format
 
 ```jsonc
