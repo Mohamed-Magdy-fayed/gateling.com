@@ -3,7 +3,7 @@
 Gateling's operations panel answers one question from `/dashboard`: **what is my PC (and the
 business running on it) doing right now?** A monitored machine pushes a status report every
 minute or so; the dashboard and an AI agent both read the same data. This file is also what the
-agent reads through `get_ops_guide`, so keep it current. Design and reasons: [`designs/ops-monitor.md`](designs/ops-monitor.md).
+agent reads through `get_ops_guide`, so keep it current. Design and reasons: [`designs/ops-monitor.md`](designs/ops-monitor.md). Who runs and maintains all this, and the runbook: [`ops-agent.md`](ops-agent.md).
 
 ```
 Push (machine → site)   POST https://gateling.com/api/ops/report      key scope: ops_ingest
