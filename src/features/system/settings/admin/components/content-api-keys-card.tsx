@@ -154,7 +154,11 @@ export function ContentApiKeysCard() {
                                   ? "systemPages.apiKeysScopeDiscovery"
                                   : scope === "leads"
                                     ? "systemPages.apiKeysScopeLeads"
-                                    : "systemPages.apiKeysScopeContent",
+                                    : scope === "ops"
+                                      ? "systemPages.apiKeysScopeOps"
+                                      : scope === "ops_ingest"
+                                        ? "systemPages.apiKeysScopeOpsIngest"
+                                        : "systemPages.apiKeysScopeContent",
                             )}
                           </Badge>
                         ))}
