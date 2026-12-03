@@ -23,7 +23,11 @@ const apiKeyCreateSchema = z.object({
     .array(z.enum(apiKeyScopeValues))
     .min(1, translationKey("systemPages.apiKeysScopeRequired"))
     .default(["content"])
-    .transform((scopes) => [...new Set(scopes)]),
+    .transform((scopes) => [...new Set(scopes)])
+    // The push key lives on a monitored machine: it must do nothing else.
+    .refine((scopes) => !scopes.includes("ops_ingest") || scopes.length === 1, {
+      message: translationKey("systemPages.apiKeysOpsIngestAlone"),
+    }),
 });
 
 /**

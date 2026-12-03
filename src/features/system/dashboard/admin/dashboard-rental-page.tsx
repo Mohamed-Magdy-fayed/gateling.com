@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { H2, Muted } from "@/components/ui/typography";
 import { useTranslation } from "@/features/core/i18n/client";
+import { OpsStatusCard } from "@/features/system/ops/admin/ops-status-card";
 import { useTRPC } from "@/integrations/trpc/client";
 
 import { RecentInboundCard } from "./components/recent-inbound-card";
@@ -65,6 +66,8 @@ export function DashboardRentalPage() {
         <H2>{t("dashboard.title")}</H2>
         <Muted>{t("dashboard.lead")}</Muted>
       </div>
+
+      <OpsStatusCard />
 
       {salesSection}
 

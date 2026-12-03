@@ -9,6 +9,7 @@ import deliverySolutionsEn from "@/app/(landing-pages)/solutions/delivery/_trans
 import workEn from "@/app/(landing-pages)/work/_translations/work-en";
 import authEn from "@/features/core/auth/translations/auth-en";
 import discoveryEn from "@/features/system/discovery/translations/discovery-en";
+import opsEn from "@/features/system/ops/translations/ops-en";
 import salesEn from "@/features/system/sales/translations/sales-en";
 import { dt, type LanguageMessages } from "../lib";
 
@@ -726,6 +727,14 @@ export default {
     apiKeysScopeLeads: "Self-serve leads",
     apiKeysScopeLeadsHint:
       "Lets the Atelier system send signup leads to this site. It can only add leads; it reads nothing.",
+    apiKeysScopeOps: "Operations",
+    apiKeysScopeOpsHint:
+      "Server and PC status, the incident log and business numbers. Grant only to an agent that monitors the business for you.",
+    apiKeysScopeOpsIngest: "Ops report",
+    apiKeysOpsIngestAlone:
+      "The Ops report access must be the only access on its key.",
+    apiKeysScopeOpsIngestHint:
+      "For the monitored PC: it can push status reports to this site and nothing else. It reads nothing.",
     apiKeysScopeRequired: "Choose at least one kind of access.",
     apiKeysName: "Name",
     apiKeysPrefix: "Key",
@@ -1299,5 +1308,6 @@ export default {
   ...authEn,
   ...aboutEn,
   ...discoveryEn,
+  ...opsEn,
   ...salesEn,
 } as const satisfies LanguageMessages;

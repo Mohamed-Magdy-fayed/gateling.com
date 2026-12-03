@@ -17,11 +17,19 @@ import { createdAt, createdBy, id } from "@/drizzle/schemas/helpers";
  */
 /** `discovery` reaches what people said in interviews: granted per key too. */
 /** `leads` can only submit self-serve signups (POST /api/leads/self-serve); it reads nothing. */
+/**
+ * `ops` is the operations MCP server (status of the owner's PC and services:
+ * read, add notes, push a report). `ops_ingest` can only push a report to
+ * POST /api/ops/report; it reads nothing, so it is the key that lives on a
+ * monitored machine.
+ */
 export const apiKeyScopeValues = [
   "content",
   "sales",
   "discovery",
   "leads",
+  "ops",
+  "ops_ingest",
 ] as const;
 export type ApiKeyScope = (typeof apiKeyScopeValues)[number];
 

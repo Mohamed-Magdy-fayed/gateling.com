@@ -9,6 +9,7 @@ import deliverySolutionsAr from "@/app/(landing-pages)/solutions/delivery/_trans
 import workAr from "@/app/(landing-pages)/work/_translations/work-ar";
 import authAr from "@/features/core/auth/translations/auth-ar";
 import discoveryAr from "@/features/system/discovery/translations/discovery-ar";
+import opsAr from "@/features/system/ops/translations/ops-ar";
 import salesAr from "@/features/system/sales/translations/sales-ar";
 import { dt, type LanguageMessages } from "../lib";
 
@@ -709,6 +710,14 @@ export default {
     apiKeysScopeLeads: "عملاء التسجيل الذاتي",
     apiKeysScopeLeadsHint:
       "تسمح لنظام أتيليه بإرسال عملاء التسجيل إلى هذا الموقع. تضيف عملاء فقط ولا تقرأ أي شيء.",
+    apiKeysScopeOps: "التشغيل",
+    apiKeysScopeOpsHint:
+      "حالة السيرفرات والجهاز وسجل الأعطال وأرقام الشغل. اديه بس لوكيل بيراقب الشغل بالنيابة عنك.",
+    apiKeysScopeOpsIngest: "تقرير التشغيل",
+    apiKeysOpsIngestAlone:
+      "صلاحية تقرير التشغيل لازم تكون الصلاحية الوحيدة على مفتاحها.",
+    apiKeysScopeOpsIngestHint:
+      "للجهاز اللي بيتراقب: يقدر يبعت تقارير الحالة لهذا الموقع وبس. مبيقرأش أي حاجة.",
     apiKeysScopeRequired: "اختر نوع صلاحية واحدًا على الأقل.",
     apiKeysName: "الاسم",
     apiKeysPrefix: "المفتاح",
@@ -1266,5 +1275,6 @@ export default {
   ...authAr,
   ...aboutAr,
   ...discoveryAr,
+  ...opsAr,
   ...salesAr,
 } as const satisfies LanguageMessages;
