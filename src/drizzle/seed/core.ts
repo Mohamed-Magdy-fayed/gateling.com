@@ -171,7 +171,7 @@ async function ensureUserCredential(
     .limit(1);
   if (existing[0]) return existing[0];
 
-  const passwordHash = await hashPassword(password, userId);
+  const passwordHash = await hashPassword(password);
   const inserted = await tx
     .insert(UserCredentialsTable)
     .values({

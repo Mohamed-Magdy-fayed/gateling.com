@@ -219,7 +219,10 @@ export async function beginPasskeyAuthenticationAction(
         ? (credential.transports as AuthenticatorTransportFuture[])
         : undefined,
     })),
-    userVerification: "preferred",
+    // "required" here matches `requireUserVerification: true` at the
+    // verify step below — generating with "preferred" would let a
+    // ceremony complete without UV and then fail verification anyway.
+    userVerification: "required",
   });
 
   await upsertChallengeToken({
@@ -276,7 +279,8 @@ export async function beginPasskeyRegistrationAction(): Promise<RegistrationOpti
       attestationType: "none",
       authenticatorSelection: {
         residentKey: "preferred",
-        userVerification: "preferred",
+        // Must match `requireUserVerification: true` at the verify step.
+        userVerification: "required",
       },
       excludeCredentials: existing.map((credential) => ({
         id: credential.credentialId,

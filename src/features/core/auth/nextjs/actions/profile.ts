@@ -78,7 +78,7 @@ export async function changePasswordAction(
   }
 
   const salt = generateSalt();
-  const passwordHash = await hashPassword(newPassword, salt);
+  const passwordHash = await hashPassword(newPassword);
   const now = new Date();
 
   await db
@@ -128,7 +128,7 @@ export async function createPasswordAction(
   }
 
   const salt = generateSalt();
-  const passwordHash = await hashPassword(newPassword, salt);
+  const passwordHash = await hashPassword(newPassword);
   const now = new Date();
 
   await db.insert(UserCredentialsTable).values({
