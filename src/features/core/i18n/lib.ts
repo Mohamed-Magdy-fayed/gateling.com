@@ -1,3 +1,4 @@
+import { withLatinDigits } from "@/lib/intl-locale";
 export const LOCALE_COOKIE_NAME = "NEXT_LOCALE"; // Change if needed
 
 export type ParamOptions = {
@@ -210,12 +211,12 @@ function performSubstitution(
         if (replacement == null)
           throw new Error("Missing replacement value for plural");
         const numberFormatter = new Intl.NumberFormat(
-          locale,
+          withLatinDigits(locale),
           params.plural?.[argKey]?.formatter,
         );
-        return result.replace(
+        return result.replaceAll(
           replaceKey,
-          replacement.replace(`{?}`, numberFormatter.format(argValue)),
+          replacement.replaceAll(`{?}`, numberFormatter.format(argValue)),
         );
       }
       case "enum": {
@@ -229,7 +230,7 @@ function performSubstitution(
           throw new Error(
             `Missing replacement value for enum key "${argValue}"`,
           );
-        return result.replace(replaceKey, replacement);
+        return result.replaceAll(replaceKey, replacement);
       }
       case "number": {
         if (typeof argValue !== "number")
@@ -237,10 +238,10 @@ function performSubstitution(
             `Invalid argument for number: expected number, got ${typeof argValue}`,
           );
         const numberFormat = new Intl.NumberFormat(
-          locale,
+          withLatinDigits(locale),
           params.number?.[argKey],
         );
-        return result.replace(replaceKey, numberFormat.format(argValue));
+        return result.replaceAll(replaceKey, numberFormat.format(argValue));
       }
       case "date": {
         if (!(argValue instanceof Date))
@@ -248,10 +249,10 @@ function performSubstitution(
             `Invalid argument for date: expected Date object, got ${typeof argValue}`,
           );
         const dateFormat = new Intl.DateTimeFormat(
-          locale,
+          withLatinDigits(locale),
           params.date?.[argKey],
         );
-        return result.replace(replaceKey, dateFormat.format(argValue));
+        return result.replaceAll(replaceKey, dateFormat.format(argValue));
       }
       case "list": {
         if (!Array.isArray(argValue))
@@ -259,10 +260,10 @@ function performSubstitution(
             `Invalid argument for list: expected array, got ${typeof argValue}`,
           );
         const formatter = new Intl.ListFormat(locale, params.list?.[argKey]);
-        return result.replace(replaceKey, formatter.format(argValue));
+        return result.replaceAll(replaceKey, formatter.format(argValue));
       }
       default:
-        return result.replace(`{${argKey}}`, String(argValue));
+        return result.replaceAll(`{${argKey}}`, String(argValue));
     }
   }, str);
 }

@@ -15,6 +15,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ComponentType } from "react";
 
+import { FaqList, faqPageJsonLd } from "@/components/general/faq-list";
 import { LinkButton } from "@/components/general/link-button";
 import {
   CardHeading,
@@ -32,6 +33,7 @@ import {
 import { getT } from "@/features/core/i18n/server";
 import { api } from "@/integrations/trpc/server";
 import { canonicalUrl, serializeJsonLd } from "@/lib/json-ld";
+import { AR_CUSTOM_SYSTEMS_PATH } from "@/lib/locale-twins";
 import { buildMetadata, ORG_REF } from "@/lib/seo";
 import { ServiceIcon } from "./_service-icon";
 
@@ -103,6 +105,15 @@ export default async function ServicesPage() {
       },
     ];
 
+  const faqs = [1, 2, 3, 4, 5].map((n) => ({
+    question: (t as unknown as (key: string) => string)(
+      `publicPages.servicesPage.faq${n}Q`,
+    ),
+    answer: (t as unknown as (key: string) => string)(
+      `publicPages.servicesPage.faq${n}A`,
+    ),
+  }));
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": services.map((service) => ({
@@ -123,6 +134,11 @@ export default async function ServicesPage() {
         // biome-ignore lint/security/noDangerouslySetInnerHtml: structured data
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: structured data
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqPageJsonLd(faqs)) }}
+      />
       <HeroContainer>
         <Container className="text-center">
           <PageHeading>{t("publicPages.servicesPage.heading")}</PageHeading>
@@ -137,6 +153,16 @@ export default async function ServicesPage() {
               {t("publicPages.servicesPage.heroSecondary")}
             </LinkButton>
           </div>
+          <p className="mt-6">
+            <Link
+              href={AR_CUSTOM_SYSTEMS_PATH}
+              hrefLang="ar"
+              lang="ar"
+              className="text-primary text-sm font-medium underline underline-offset-4"
+            >
+              {t("publicPages.servicesPage.arabicPageLink")}
+            </Link>
+          </p>
         </Container>
       </HeroContainer>
 
@@ -247,6 +273,20 @@ export default async function ServicesPage() {
               </ContentCard>
             ))}
           </Grid>
+        </Container>
+      </Section>
+
+      <Section variant="alternate" aria-labelledby="services-faq-heading">
+        <Container size="narrow">
+          <SectionHeader
+            heading={
+              <span id="services-faq-heading">
+                {t("publicPages.servicesPage.faqHeading")}
+              </span>
+            }
+            subheading={t("publicPages.servicesPage.faqSubheading")}
+          />
+          <FaqList items={faqs} />
         </Container>
       </Section>
 

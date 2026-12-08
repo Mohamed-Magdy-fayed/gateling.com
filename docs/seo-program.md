@@ -11,6 +11,7 @@ in the same change (non-negotiable #4).
 | Per-page SEO targets | `docs/seo-blueprint.md` |
 | Pillar-page pattern | `docs/portfolio-blueprint.md` |
 | Branch flow | `.claude/standards/git.md` |
+| Keyword research agent | `/seo-research` skill (`.claude/skills/seo-research/`) with the `seo-browser` Haiku worker; reports in `docs/seo-research/`. Phase 5 should start with a run of it. |
 
 ## Standing rules for every phase
 
@@ -35,8 +36,14 @@ in the same change (non-negotiable #4).
     Run `npm run build` first to regenerate it, then typecheck.
 - **`.env` points at production Neon.** Any script that writes is a production write. Confirm
   the target before running.
-- English-only for SEO. No `/ar` routes, no hreflang. Arabic remains a full app language —
-  new user-facing strings still need `en` + `ar` entries.
+- English-only for SEO, **with one exception (decided 2026-11-28, shipped in Phase 5H):** `/ar/custom-systems` is an
+  indexable Arabic page, self-canonical, with an hreflang pair to its English twin
+  `/services/custom-software-development` (see `src/lib/locale-twins.ts`). It always renders Arabic
+  because `src/proxy.ts` pins the locale cookie for that one URL. This overrides decision 2 under
+  "Phase 1.5 — carried forward" for that page only. **The rest of the Arabic tree stays as decided**:
+  no other `/ar` routes, Arabic elsewhere still has no distinct URL, and a future `/ar/*` locale tree is
+  still `noindex` with an English canonical. Do not copy the proxy pin to other pages without
+  re-deciding that. Arabic remains a full app language — new user-facing strings still need `en` + `ar` entries.
 - Schema changes go through `/migration`: edit schema → `npm run db:generate` →
   `npm run db:migrate`. Never hand-write structural SQL, never `db:push`.
 
@@ -52,7 +59,8 @@ in the same change (non-negotiable #4).
 | 2 | Entity, metadata & schema hardening | `feat/seo-phase-2-entity-schema` | **Done** — 1 owner action outstanding, see below |
 | 3 | SEO data model + admin control surface | `feat/seo-phase-3-admin-surface` | Not started |
 | 4 | Content engine (`write-project` skill) | `feat/seo-phase-4-content-engine` | Not started |
-| 5 | Atelier deep pass | `feat/seo-phase-5-atelier` | Not started |
+| 5 | Atelier deep pass | `feat/seo-phase-5-atelier` | **Parked** 2026-11-28 (atelier sales killed, see `focus.md`). Research kept: `docs/seo-research/dress-rental-atelier-software.md` |
+| 5H | Hire-intent Arabic page + English twin + home hero rewrite (replaces Phase 5 as the active SEO work) | `feat/seo-phase-5h-arabic-hire-intent` | **Built 2026-11-28, PR open, awaiting Mohamed's phone read of the Arabic.** Owner approved 2026-11-28; no prices (quote after the request). Research: `docs/seo-research/hire-intent-technical-partner.md`. Also shipped: cost FAQ + `FAQPage` schema on `/services`. Not done: Search Console baseline for the new URL (take at launch, re-check at 4 and 12 weeks) |
 | 6 | Remaining vertical pillars | `feat/seo-phase-6-pillars` | Not started |
 | 7 | Crawl performance (`use cache`) | `feat/seo-phase-7-caching` | Not started |
 

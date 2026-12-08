@@ -9,4 +9,4 @@ import { buildContentMcpServer } from "@/features/system/api-keys/server/mcp-ser
  */
 const serve = mcpRoute("content", buildContentMcpServer, "[api/mcp]");
 
-export { serve as GET, serve as POST, serve as DELETE };
+export { serve as POST };

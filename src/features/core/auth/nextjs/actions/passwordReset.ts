@@ -222,7 +222,7 @@ export async function resetPasswordAction(
   }
 
   const salt = generateSalt();
-  const passwordHash = await hashPassword(password, salt);
+  const passwordHash = await hashPassword(password);
 
   try {
     await db.transaction(async (trx) => {

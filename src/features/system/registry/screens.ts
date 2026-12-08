@@ -8,6 +8,7 @@ import {
   Inbox,
   LayoutDashboard,
   Mail,
+  MessageCircle,
   MessageSquare,
   PhoneCall,
   Settings,
@@ -26,6 +27,7 @@ type NavTranslationKey =
   | "navServices"
   | "navTestimonials"
   | "navLeads"
+  | "navChats"
   | "navSales"
   | "navSalesToday"
   | "navSalesLeads"
@@ -45,6 +47,7 @@ type BreadcrumbTranslationKey =
   | "breadcrumbServices"
   | "breadcrumbTestimonials"
   | "breadcrumbLeads"
+  | "breadcrumbChats"
   | "breadcrumbSales"
   | "breadcrumbSalesToday"
   | "breadcrumbSalesLeads"
@@ -129,6 +132,14 @@ export const SYSTEM_SCREEN_DEFINITIONS: SystemScreenRecord[] = [
     Icon: MessageSquare,
     navTranslationKey: "navLeads",
     breadcrumbTranslationKey: "breadcrumbLeads",
+  },
+  {
+    key: "chats",
+    href: "/chats",
+    pathPrefixes: ["/chats"],
+    Icon: MessageCircle,
+    navTranslationKey: "navChats",
+    breadcrumbTranslationKey: "breadcrumbChats",
   },
   {
     // Internal outbound sales pipeline. Registering the `/sales` prefix here is

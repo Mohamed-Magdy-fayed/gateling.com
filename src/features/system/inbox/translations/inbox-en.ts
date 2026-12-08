@@ -1,0 +1,57 @@
+import type { LanguageMessages } from "@/features/core/i18n/lib";
+
+export default {
+  inbox: {
+    title: "Chats",
+    lead: "Every conversation on the Gateling WhatsApp number and the website chat, in one place.",
+    searchPlaceholder: "Search by name, phone or company",
+    filterAll: "All",
+    filterAi: "AI",
+    filterHuman: "Team",
+    empty: "No conversations yet.",
+    pickOne: "Pick a conversation to read it.",
+    channelWhatsapp: "WhatsApp",
+    channelWeb: "Website",
+    ownerAi: "AI is replying",
+    ownerHuman: "Team is replying",
+    takeOver: "Take over",
+    handBack: "Hand back to AI",
+    takeOverHint: "Sending a reply takes the chat over and pauses the AI.",
+    senderCustomer: "Customer",
+    senderAi: "AI",
+    senderAdmin: "Team",
+    replyPlaceholder: "Write a reply",
+    send: "Send",
+    sending: "Sending",
+    unnamed: "Unnamed contact",
+    windowClosed:
+      "The customer last wrote more than 24 hours ago. WhatsApp only allows an approved template message now, so reply once they write again.",
+    sendFailed: "Could not send the reply.",
+    deliveryFailed: "Not delivered",
+    linkedLead: "Linked lead",
+    noLead: "Not linked to a lead",
+    linkLead: "Link a lead",
+    unlink: "Unlink",
+    searchLeads: "Search leads",
+    loadFailed: "Could not load chats.",
+  },
+  chatWidget: {
+    open: "Chat with us",
+    close: "Close chat",
+    title: "Chat with Gateling",
+    subtitle:
+      "Ask about your project. Our AI answers now and the team joins when needed.",
+    placeholder: "Write your message",
+    send: "Send",
+    signInTitle: "Sign in to start chatting",
+    signInBody:
+      "We ask visitors to sign in first so we know who we are talking to and can follow up.",
+    signIn: "Sign in",
+    greeting:
+      "Hi, I am the Gateling assistant. Tell me what you need built or fixed and I will help.",
+    teamJoined: "A Gateling team member has joined this chat.",
+    senderTeam: "Gateling team",
+    senderAi: "Assistant",
+    sendFailed: "Message not sent. Try again.",
+  },
+} as const satisfies LanguageMessages;

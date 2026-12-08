@@ -9,6 +9,11 @@ import type { getT } from "@/features/core/i18n/server";
 import type { TRPCContext } from "@/features/system/case-studies/server/shared";
 
 import type { ApiKeyActor } from "./auth";
+import {
+  MCP_TOOL_TIMEOUT_MS,
+  McpToolTimeoutError,
+  withTimeout,
+} from "./mcp-deadline";
 
 /**
  * Pieces every Gateling MCP server shares: the API-key actor as a tRPC
@@ -60,7 +65,19 @@ type ToolError = {
   issues?: Array<{ path: string; message: string }>;
 };
 
-export function describeError(error: unknown, t: Translate, logTag: string): ToolError {
+export function describeError(
+  error: unknown,
+  t: Translate,
+  logTag: string,
+): ToolError {
+  if (error instanceof McpToolTimeoutError) {
+    console.error(logTag, error);
+    return {
+      code: "timeout",
+      message:
+        "The operation timed out. A write may still have been saved; read it back before retrying.",
+    };
+  }
   const cause = error instanceof TRPCError ? error.cause : error;
   if (cause instanceof ZodError) {
     return {
@@ -107,9 +124,12 @@ type Annotations = { readOnlyHint: boolean; destructiveHint?: boolean };
 export function toolRegistrar(server: McpServer, t: Translate, logTag: string) {
   async function run(work: () => Promise<unknown>): Promise<CallToolResult> {
     try {
-      return json(await work());
+      return json(await withTimeout(work(), MCP_TOOL_TIMEOUT_MS));
     } catch (error) {
-      return { isError: true, ...json({ error: describeError(error, t, logTag) }) };
+      return {
+        isError: true,
+        ...json({ error: describeError(error, t, logTag) }),
+      };
     }
   }
 
@@ -135,7 +155,15 @@ export function toolRegistrar(server: McpServer, t: Translate, logTag: string) {
       description: string,
       inputSchema: S,
       work: (input: z.infer<S>) => Promise<unknown>,
-    ) => register({ readOnlyHint: true }, name, title, description, inputSchema, work),
+    ) =>
+      register(
+        { readOnlyHint: true },
+        name,
+        title,
+        description,
+        inputSchema,
+        work,
+      ),
     writeTool: <S extends z.ZodObject>(
       name: string,
       title: string,

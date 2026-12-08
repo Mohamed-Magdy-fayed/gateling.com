@@ -5,13 +5,21 @@ import { createMcpHandler, type McpServer } from "@modelcontextprotocol/server";
 import type { ApiKeyScope } from "@/drizzle/schemas/system/api-keys-table";
 import { getT } from "@/features/core/i18n/server";
 
-import { type ApiKeyActor, ApiKeyAuthError, resolveApiKeyRequest } from "./auth";
+import {
+  type ApiKeyActor,
+  ApiKeyAuthError,
+  resolveApiKeyRequest,
+} from "./auth";
+import { fetchWithDeadline } from "./mcp-deadline";
 import type { Translate } from "./mcp-tools";
 
 /**
  * One MCP endpoint (Streamable HTTP, stateless) behind an API key that must
  * carry `scope`. The proven actor rides into the per-request server factory
  * on `authInfo`; the SDK never derives auth from headers itself.
+ *
+ * Mount it as POST only: a stateless endpoint has no GET stream or DELETE
+ * session to serve, and Next answers the other methods with 405.
  */
 export function mcpRoute(
   scope: ApiKeyScope,
@@ -41,8 +49,11 @@ export function mcpRoute(
     const { t } = await getT();
     const handler = createMcpHandler(
       ({ authInfo }) => {
-        const resolved = authInfo?.extra ? actors.get(authInfo.extra) : undefined;
-        if (!resolved) throw new Error("MCP request without a resolved API key.");
+        const resolved = authInfo?.extra
+          ? actors.get(authInfo.extra)
+          : undefined;
+        if (!resolved)
+          throw new Error("MCP request without a resolved API key.");
         return build(resolved, t);
       },
       { onerror: (error) => console.error(logTag, error) },
@@ -52,7 +63,7 @@ export function mcpRoute(
     // serialisable surface and hand over an opaque key instead.
     const extra = {};
     actors.set(extra, actor);
-    return handler.fetch(request, {
+    return fetchWithDeadline(handler, request, {
       authInfo: {
         token: "",
         clientId: `api-key:${actor.keyId}`,
