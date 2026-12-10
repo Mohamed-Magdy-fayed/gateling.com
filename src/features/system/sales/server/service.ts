@@ -107,7 +107,10 @@ export async function logActivity(
  */
 export async function logActivityInTx(
   tx: Executor,
-  input: LogActivityInput,
+  input: LogActivityInput & {
+    /** Meeting length for a `demo_scheduled` row; null/absent = the 45-minute demo default. */
+    durationMinutes?: number | null;
+  },
   actorId: string,
 ): Promise<{ activityId: string }> {
   const [lead] = await tx
@@ -145,6 +148,7 @@ export async function logActivityInTx(
       outcome: input.outcome ?? null,
       notes: input.notes ?? null,
       nextActionAt: input.nextActionAt ?? null,
+      durationMinutes: input.durationMinutes ?? null,
       createdBy: actorId,
     })
     .returning({ id: LeadActivitiesTable.id });

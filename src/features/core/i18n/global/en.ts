@@ -701,6 +701,9 @@ export default {
     settingName00021: "Sales Sprint Start",
     settingDesc00021:
       "Day 1 of the current sales sprint (YYYY-MM-DD, business timezone). The dashboard scorecard counts only activities logged from that day for 14 days.",
+    settingName00022: "Booking Bot Slots Per Day",
+    settingDesc00022:
+      "The most open consultation slots per day the WhatsApp booking bot may offer (earliest first). The bot never sees more.",
     settingsSecretSet: "Set (hidden)",
     settingsSecretNotSet: "Not set",
     settingsSecretPlaceholder: "Paste a new value to replace the stored one",

@@ -15,6 +15,7 @@ export const DEFAULT_BOOKING_WINDOW_END = "23:00";
 export const DEFAULT_BOOKING_SLOT_MINUTES = 30;
 export const DEFAULT_BOOKING_MIN_NOTICE_HOURS = 4;
 export const DEFAULT_BOOKING_MAX_DAYS_AHEAD = 14;
+export const DEFAULT_BOOKING_BOT_SLOTS_PER_DAY = 3;
 
 export const DEFAULT_MEETINGS_API_URL = "https://meetings.gateling.com";
 
@@ -40,6 +41,7 @@ export const SYSTEM_SETTING_CODE = {
   MEETINGS_API_KEY: "00019",
   MEETINGS_WEBHOOK_SECRET: "00020",
   SALES_SPRINT_START: "00021",
+  BOOKING_BOT_SLOTS_PER_DAY: "00022",
 } as const;
 
 export type SystemSettingCode =
@@ -67,6 +69,7 @@ export const SYSTEM_SETTING_CODES: SystemSettingCode[] = [
   SYSTEM_SETTING_CODE.MEETINGS_API_KEY,
   SYSTEM_SETTING_CODE.MEETINGS_WEBHOOK_SECRET,
   SYSTEM_SETTING_CODE.SALES_SPRINT_START,
+  SYSTEM_SETTING_CODE.BOOKING_BOT_SLOTS_PER_DAY,
 ];
 
 export type SystemSettingDefinition = {
@@ -93,7 +96,8 @@ export type SystemSettingDefinition = {
     | "settingName00018"
     | "settingName00019"
     | "settingName00020"
-    | "settingName00021";
+    | "settingName00021"
+    | "settingName00022";
   descriptionKey:
     | "settingDesc00001"
     | "settingDesc00002"
@@ -115,7 +119,8 @@ export type SystemSettingDefinition = {
     | "settingDesc00018"
     | "settingDesc00019"
     | "settingDesc00020"
-    | "settingDesc00021";
+    | "settingDesc00021"
+    | "settingDesc00022";
   descriptionEn: string;
   /**
    * A credential for another system (API token, webhook secret). Never
@@ -392,6 +397,18 @@ export const SYSTEM_SETTINGS: SystemSettingDefinition[] = [
     editable: { value: true },
     seed: { isActive: true, value: null },
     validateValue: isSprintStartDate,
+  },
+  // The WhatsApp booking bot (bookings/server/bot-service.ts) is shown at most this many
+  // open slots per day, so the owner's whole free calendar is never exposed.
+  {
+    code: SYSTEM_SETTING_CODE.BOOKING_BOT_SLOTS_PER_DAY,
+    label: "policy",
+    nameKey: "settingName00022",
+    descriptionKey: "settingDesc00022",
+    descriptionEn:
+      "The most open consultation slots per day the WhatsApp booking bot may offer (earliest first). The bot never sees more.",
+    editable: { amount: true },
+    seed: { isActive: true, amount: DEFAULT_BOOKING_BOT_SLOTS_PER_DAY },
   },
 ];
 

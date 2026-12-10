@@ -53,6 +53,7 @@ export const onLeadDemoScheduled = inngest.createFunction(
         scheduledAt,
         timezone,
         host,
+        event.data.durationMinutes,
       );
       return { code, action };
     });

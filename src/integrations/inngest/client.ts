@@ -54,8 +54,19 @@ export const leadDemoScheduledEvent = eventType("lead/demo-scheduled", {
     leadId: z.string(),
     activityId: z.string(),
     scheduledAt: z.string(),
+    /** Absent (older events, sales demos) means the 45-minute demo default. */
+    durationMinutes: z.number().int().positive().optional(),
   }),
 });
+
+/**
+ * The WhatsApp booking bot recorded a client's preferred times (nothing is
+ * booked); the owner is emailed to decide.
+ */
+export const leadCustomTimeRequestedEvent = eventType(
+  "lead/custom-time-requested",
+  { schema: z.object({ leadId: z.string(), activityId: z.string() }) },
+);
 
 /** A verified delivery from Gateling Meetings; `id` doubles as the Inngest event id for dedupe. */
 export const meetingsWebhookReceivedEvent = eventType(

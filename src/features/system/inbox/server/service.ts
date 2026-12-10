@@ -6,10 +6,11 @@ import {
   InboxMessagesTable,
   LeadsTable,
 } from "@/drizzle/schema";
+import { phoneMatchTail } from "@/lib/phone";
 import type { ParsedInbound, ParsedStatus } from "./parse-delivery";
+import { leadPhoneTailMatches } from "./phone-match";
 
 const PREVIEW_LENGTH = 140;
-const PHONE_MATCH_DIGITS = 10;
 
 export function previewOf(body: string): string {
   return body.length > PREVIEW_LENGTH
@@ -22,15 +23,12 @@ export function previewOf(body: string): string {
  * ("0112 386 2218", "+20 11 2386 2218"), so match on the last ten digits.
  */
 export async function findLeadIdByPhone(waId: string): Promise<string | null> {
-  const digits = waId.replace(/\D/g, "");
-  if (digits.length < PHONE_MATCH_DIGITS) return null;
-  const tail = digits.slice(-PHONE_MATCH_DIGITS);
+  const tail = phoneMatchTail(waId);
+  if (!tail) return null;
   const [row] = await db
     .select({ id: LeadsTable.id })
     .from(LeadsTable)
-    .where(
-      sql`right(regexp_replace(coalesce(${LeadsTable.whatsappPhone}, ${LeadsTable.phone}, ''), '\\D', '', 'g'), ${PHONE_MATCH_DIGITS}) = ${tail}`,
-    )
+    .where(leadPhoneTailMatches(tail))
     .limit(1);
   return row?.id ?? null;
 }
