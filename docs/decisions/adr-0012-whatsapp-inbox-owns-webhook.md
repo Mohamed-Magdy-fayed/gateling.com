@@ -1,7 +1,7 @@
 # ADR-0012: gateling.com owns the WhatsApp webhook and the AI/human switch
 
 - **Date:** 2026-12-01
-- **Status:** accepted
+- **Status:** accepted; the "Hermes answers customers" part is superseded by [ADR-0013](adr-0013-customer-agent-in-gateling.md)
 
 ## Context
 The Gateling number runs on the WhatsApp Cloud API, so it cannot be opened in the WhatsApp apps. Hermes (the AI agent on Mohamed's PC) used to receive the webhook directly. The team needs to read every conversation, reply, and stop the AI from talking over a human, and the site needs a chat that feeds the same inbox.

@@ -16,6 +16,9 @@ export const DEFAULT_BOOKING_SLOT_MINUTES = 30;
 export const DEFAULT_BOOKING_MIN_NOTICE_HOURS = 4;
 export const DEFAULT_BOOKING_MAX_DAYS_AHEAD = 14;
 export const DEFAULT_BOOKING_BOT_SLOTS_PER_DAY = 3;
+export const DEFAULT_AGENT_CALLS_PER_SENDER_DAILY = 20;
+export const DEFAULT_AGENT_CALLS_GLOBAL_DAILY = 900;
+export const DEFAULT_AGENT_STRIKES_BEFORE_MUTE = 3;
 
 export const DEFAULT_MEETINGS_API_URL = "https://meetings.gateling.com";
 
@@ -42,6 +45,9 @@ export const SYSTEM_SETTING_CODE = {
   MEETINGS_WEBHOOK_SECRET: "00020",
   SALES_SPRINT_START: "00021",
   BOOKING_BOT_SLOTS_PER_DAY: "00022",
+  AGENT_CALLS_PER_SENDER_DAILY: "00023",
+  AGENT_CALLS_GLOBAL_DAILY: "00024",
+  AGENT_STRIKES_BEFORE_MUTE: "00025",
 } as const;
 
 export type SystemSettingCode =
@@ -70,6 +76,9 @@ export const SYSTEM_SETTING_CODES: SystemSettingCode[] = [
   SYSTEM_SETTING_CODE.MEETINGS_WEBHOOK_SECRET,
   SYSTEM_SETTING_CODE.SALES_SPRINT_START,
   SYSTEM_SETTING_CODE.BOOKING_BOT_SLOTS_PER_DAY,
+  SYSTEM_SETTING_CODE.AGENT_CALLS_PER_SENDER_DAILY,
+  SYSTEM_SETTING_CODE.AGENT_CALLS_GLOBAL_DAILY,
+  SYSTEM_SETTING_CODE.AGENT_STRIKES_BEFORE_MUTE,
 ];
 
 export type SystemSettingDefinition = {
@@ -97,7 +106,10 @@ export type SystemSettingDefinition = {
     | "settingName00019"
     | "settingName00020"
     | "settingName00021"
-    | "settingName00022";
+    | "settingName00022"
+    | "settingName00023"
+    | "settingName00024"
+    | "settingName00025";
   descriptionKey:
     | "settingDesc00001"
     | "settingDesc00002"
@@ -120,7 +132,10 @@ export type SystemSettingDefinition = {
     | "settingDesc00019"
     | "settingDesc00020"
     | "settingDesc00021"
-    | "settingDesc00022";
+    | "settingDesc00022"
+    | "settingDesc00023"
+    | "settingDesc00024"
+    | "settingDesc00025";
   descriptionEn: string;
   /**
    * A credential for another system (API token, webhook secret). Never
@@ -409,6 +424,39 @@ export const SYSTEM_SETTINGS: SystemSettingDefinition[] = [
       "The most open consultation slots per day the WhatsApp booking bot may offer (earliest first). The bot never sees more.",
     editable: { amount: true },
     seed: { isActive: true, amount: DEFAULT_BOOKING_BOT_SLOTS_PER_DAY },
+  },
+  // Spend limits of the in-app customer agent (features/system/agent/lib/limits.ts).
+  // Counted per business-timezone day; the free OpenRouter tier is about
+  // 1,000 requests a day, so the global default stays under it.
+  {
+    code: SYSTEM_SETTING_CODE.AGENT_CALLS_PER_SENDER_DAILY,
+    label: "policy",
+    nameKey: "settingName00023",
+    descriptionKey: "settingDesc00023",
+    descriptionEn:
+      "The most AI replies one customer (WhatsApp number or website visitor) can get per day. Past it they receive a fixed 'leave your details' reply.",
+    editable: { amount: true },
+    seed: { isActive: true, amount: DEFAULT_AGENT_CALLS_PER_SENDER_DAILY },
+  },
+  {
+    code: SYSTEM_SETTING_CODE.AGENT_CALLS_GLOBAL_DAILY,
+    label: "policy",
+    nameKey: "settingName00024",
+    descriptionKey: "settingDesc00024",
+    descriptionEn:
+      "The most AI model requests the customer agent may make per day across all customers (OpenRouter's free tier is about 1,000). Past it everyone receives the fixed reply until tomorrow.",
+    editable: { amount: true },
+    seed: { isActive: true, amount: DEFAULT_AGENT_CALLS_GLOBAL_DAILY },
+  },
+  {
+    code: SYSTEM_SETTING_CODE.AGENT_STRIKES_BEFORE_MUTE,
+    label: "policy",
+    nameKey: "settingName00025",
+    descriptionKey: "settingDesc00025",
+    descriptionEn:
+      "How many junk messages (gibberish or abuse) a sender may send before the agent ignores them for 24 hours.",
+    editable: { amount: true },
+    seed: { isActive: true, amount: DEFAULT_AGENT_STRIKES_BEFORE_MUTE },
   },
 ];
 

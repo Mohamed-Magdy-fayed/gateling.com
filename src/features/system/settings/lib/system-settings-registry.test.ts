@@ -94,4 +94,18 @@ describe("system settings registry", () => {
     expect(isAllowedMeetingsApiUrl("not a url")).toBe(false);
     expect(isAllowedMeetingsApiUrl("")).toBe(false);
   });
+
+  test("the customer-agent limits are editable amounts with the approved defaults", () => {
+    const amounts = [
+      [SYSTEM_SETTING_CODE.AGENT_CALLS_PER_SENDER_DAILY, 20],
+      [SYSTEM_SETTING_CODE.AGENT_CALLS_GLOBAL_DAILY, 900],
+      [SYSTEM_SETTING_CODE.AGENT_STRIKES_BEFORE_MUTE, 3],
+    ] as const;
+    for (const [code, amount] of amounts) {
+      const def = getSystemSettingDefinition(code);
+      expect(def?.editable).toEqual({ amount: true });
+      expect(def?.seed).toEqual({ isActive: true, amount });
+      expect(def?.isSecret).toBeUndefined();
+    }
+  });
 });

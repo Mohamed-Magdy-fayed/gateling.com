@@ -58,6 +58,12 @@ export const env = createEnv({
     HERMES_WEB_CHAT_URL: z.url().optional(),
     HERMES_WEB_CHAT_TOKEN: z.string().min(1).optional(),
 
+    // The in-app customer agent (features/system/agent, ADR-0013). Unset, it
+    // answers with its fixed fallback reply. The model defaults to
+    // OpenRouter's free router (`openrouter/free`).
+    OPENROUTER_API_KEY: z.string().min(1).optional(),
+    OPENROUTER_MODEL: z.string().min(1).optional(),
+
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
