@@ -155,6 +155,13 @@ describe("greetings and filler after the thread has started", () => {
     });
   });
 
+  test("a greeting after only dropped no-content messages still gets the welcome", () => {
+    expect(screen("Hi", [customer(".", 20)])).toEqual({ kind: "welcome" });
+    expect(screen("اهلا", [customer("?", 5), customer("...", 3)])).toEqual({
+      kind: "welcome",
+    });
+  });
+
   test("a repeated greeting after the welcome is dropped", () => {
     const thread = [customer("hi", 5), agent("Welcome to Gateling!", 4)];
     expect(screen("hello", thread)).toEqual({

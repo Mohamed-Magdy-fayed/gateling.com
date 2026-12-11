@@ -603,10 +603,18 @@ export function screenMessage(
     .filter((message) => message.at.getTime() >= sessionStart)
     .sort((a, b) => a.at.getTime() - b.at.getTime());
   const hasAgentReply = thread.some((message) => !message.fromCustomer);
+  // A thread "has started" only once we replied or the customer said something
+  // with content; a dropped "." or "?" before a greeting must not eat the welcome.
+  const started =
+    hasAgentReply ||
+    thread.some((message) => {
+      const c = compose(foldText(message.text));
+      return c.letters + c.digits + c.emoji > 0;
+    });
 
   const filler = fillerClass(folded);
   if (filler) {
-    if (thread.length === 0) return { kind: "welcome" };
+    if (!started) return { kind: "welcome" };
     if (filler === "ack" && hasAgentReply) return { kind: "pass" };
     return {
       kind: "drop",
