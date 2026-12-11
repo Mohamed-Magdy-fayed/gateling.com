@@ -31,6 +31,12 @@ export const FALLBACK: Texts = {
   ar: "شكراً لتواصلك! سيب اسمك وإيه اللي محتاجه والفريق هيرد عليك في خلال 24 ساعة.",
 };
 
+/** A sender past the daily budget; sent once per sender per Cairo day. */
+export const OVER_BUDGET: Texts = {
+  en: "I can't take more questions in this chat for today. Please leave your name and what you need, and the team will get back to you within 24 hours.",
+  ar: "مش هقدر أرد على أسئلة تانية في الشات ده النهارده. سيب اسمك وإيه اللي محتاجه والفريق هيرد عليك في خلال 24 ساعة.",
+};
+
 export const NEEDS_PHONE: Texts = {
   en: "To book it, please type your WhatsApp number here in the chat.",
   ar: "عشان أحجزلك، اكتب رقم الواتساب بتاعك هنا في الشات.",

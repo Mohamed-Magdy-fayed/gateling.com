@@ -1,5 +1,6 @@
 import { bookingTriageDigest } from "./booking-triage-digest";
-import { onInboxOutboundRequested, onInboxWebMessage } from "./inbox-outbound";
+import { onInboxOutboundRequested } from "./inbox-outbound";
+import { onAgentMessageReceived } from "./on-agent-message-received";
 import { onBlogPostPublished } from "./on-blog-post-published";
 import { onBookingCancelled } from "./on-booking-cancelled";
 import { onBookingConfirmed } from "./on-booking-confirmed";
@@ -33,6 +34,6 @@ export const functions = [
   onBookingMeetingRequested,
   onMetaWebhookStored,
   onInboxOutboundRequested,
-  onInboxWebMessage,
+  onAgentMessageReceived,
   opsSilenceAlert,
 ];

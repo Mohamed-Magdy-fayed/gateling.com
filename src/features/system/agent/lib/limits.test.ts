@@ -24,7 +24,13 @@ const redis = vi.hoisted(() => {
         if (flags.fail) throw new Error("redis down");
         return keys.filter((key) => store.has(key)).length;
       },
-      async set(key: string, value: string, options?: { ex?: number }) {
+      async set(
+        key: string,
+        value: string,
+        options?: { ex?: number; nx?: boolean },
+      ) {
+        if (flags.fail) throw new Error("redis down");
+        if (options?.nx && store.has(key)) return null;
         store.set(key, value);
         if (options?.ex) ttl.set(key, options.ex);
         return "OK";
@@ -46,6 +52,7 @@ import {
   type AgentLimits,
   cairoDayKey,
   chargeExtraModelCalls,
+  claimLimitNotice,
   DEFAULT_AGENT_LIMITS,
   getAgentLimits,
   getGlobalCallsToday,
@@ -255,5 +262,21 @@ describe("junk strikes and mute", () => {
     redis.flags.fail = true;
     expect(await addStrike("a", limits)).toEqual({ strikes: 0, muted: false });
     expect(await isMuted("a")).toBe(false);
+  });
+});
+
+describe("the once-a-day limit notice", () => {
+  test("is claimed once per sender per Cairo day", async () => {
+    expect(await claimLimitNotice("a", NOW)).toBe(true);
+    expect(await claimLimitNotice("a", NOW)).toBe(false);
+    expect(await claimLimitNotice("b", NOW)).toBe(true);
+    const nextDay = new Date("2026-12-11T12:00:00Z");
+    expect(await claimLimitNotice("a", nextDay)).toBe(true);
+  });
+
+  test("fails open when Redis is down", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    redis.flags.fail = true;
+    expect(await claimLimitNotice("a", NOW)).toBe(true);
   });
 });

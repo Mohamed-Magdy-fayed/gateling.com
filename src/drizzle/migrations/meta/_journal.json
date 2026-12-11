@@ -232,6 +232,13 @@
       "when": 1796932920630,
       "tag": "0032_lead-activity-duration",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796936494287,
+      "tag": "0033_inbox_visitor_screen",
+      "breakpoints": true
     }
   ]
 }

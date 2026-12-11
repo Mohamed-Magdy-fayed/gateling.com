@@ -42,6 +42,8 @@ export const InboxConversationsTable = pgTable(
     /** WhatsApp `wa_id` (e.g. 201123862218). Null for web threads. */
     waId: varchar({ length: 32 }),
     userId: uuid().references(() => UsersTable.id, { onDelete: "set null" }),
+    /** Signed anonymous-visitor cookie id; web threads of visitors who are not signed in. */
+    visitorId: varchar({ length: 64 }),
     leadId: uuid().references(() => LeadsTable.id, { onDelete: "set null" }),
     contactName: varchar({ length: 255 }),
     owner: inboxOwnerEnum().notNull().default("ai"),
@@ -60,6 +62,7 @@ export const InboxConversationsTable = pgTable(
       table.userId,
       table.channel,
     ),
+    uniqueIndex("inbox_conversations_visitor_id_idx").on(table.visitorId),
     index("inbox_conversations_last_message_at_idx").on(table.lastMessageAt),
     index("inbox_conversations_lead_id_idx").on(table.leadId),
   ],

@@ -238,3 +238,28 @@ export async function getGlobalCallsToday(now: Date = new Date()) {
     return 0;
   }
 }
+
+const noticeKey = (senderId: string, now: Date) =>
+  `agent:notice:${cairoDayKey(now)}:${senderHash(senderId)}`;
+
+/**
+ * True the first time it is called for a sender on a Cairo day, false after.
+ * Gates the fixed "leave your details" reply, so a sender who keeps writing
+ * past the budget is not answered every time. Fails open (true) when Redis
+ * is down: a repeated notice is better than a customer who hears nothing.
+ */
+export async function claimLimitNotice(
+  senderId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  try {
+    const result = await redisClient.set(noticeKey(senderId, now), "1", {
+      nx: true,
+      ex: secondsUntilCairoMidnight(now) + COUNTER_GRACE_SECONDS,
+    });
+    return result === "OK";
+  } catch (error) {
+    console.error("[agent] limit notice check unavailable", error);
+    return true;
+  }
+}

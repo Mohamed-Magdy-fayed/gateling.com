@@ -8,7 +8,7 @@
  * (`+201000000000`) shipped to production and every WhatsApp click reached
  * nothing.
  */
-export const BUSINESS_WHATSAPP_NUMBER = "+201123862218";
+export const BUSINESS_WHATSAPP_NUMBER = "+201271741743";
 
 /**
  * Generate a WhatsApp URL with an optional pre-filled message.

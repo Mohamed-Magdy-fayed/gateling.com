@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, ilike, or } from "drizzle-orm";
+import { headers } from "next/headers";
 import { z } from "zod";
 
 import {
@@ -7,14 +8,28 @@ import {
   InboxMessagesTable,
   LeadsTable,
 } from "@/drizzle/schema";
-import { assertAdminRole } from "@/features/system/shared/staff-access";
 import {
-  inboxOutboundRequestedEvent,
-  inboxWebMessageEvent,
-} from "@/integrations/inngest/client";
+  botGuardFieldsSchema,
+  clientIpFrom,
+  splitBotGuardFields,
+} from "@/features/core/bot-guard/lib/rules";
+import { requireHumanSubmission } from "@/features/core/bot-guard/server/trpc";
+import { routeCustomerMessage } from "@/features/system/agent/server/intake";
+import { intakeDeps } from "@/features/system/agent/server/intake-deps";
+import { isSendBurstExceeded } from "@/features/system/agent/server/send-burst";
+import {
+  issueVisitorId,
+  readVisitorId,
+} from "@/features/system/agent/server/visitor";
+import { assertAdminRole } from "@/features/system/shared/staff-access";
+import { inboxOutboundRequestedEvent } from "@/integrations/inngest/client";
 import { sendEventSafely } from "@/integrations/inngest/send";
-import { createTRPCRouter, protectedProcedure } from "@/integrations/trpc/init";
-import { previewOf } from "./service";
+import {
+  baseProcedure,
+  createTRPCRouter,
+  protectedProcedure,
+} from "@/integrations/trpc/init";
+import { previewOf, recordWebCustomerMessage } from "./service";
 
 /** WhatsApp only allows free-form replies this long after the customer last wrote. */
 export const WHATSAPP_REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -25,7 +40,31 @@ const MAX_BODY_LENGTH = 4000;
 const WEB_RATE_LIMIT = 8;
 const WEB_RATE_WINDOW_MS = 60_000;
 
+/** Earlier messages the junk filter compares a new message against. */
+const RECENT_LIMIT = 50;
+
 const bodySchema = z.string().trim().min(1).max(MAX_BODY_LENGTH);
+const sendInputSchema = z.object({
+  body: bodySchema,
+  ...botGuardFieldsSchema.shape,
+});
+
+/** The signed-in user of a session that has not expired, else null (anonymous). */
+function activeUser<U>(
+  session: { exp: number; user: U } | null | undefined,
+): U | null {
+  return session && session.exp * 1000 > Date.now() ? session.user : null;
+}
+
+/** A signed-in user's web thread, or an anonymous visitor's. */
+function webThreadFilter(userId: string | null, visitorId: string | null) {
+  return and(
+    eq(InboxConversationsTable.channel, "web"),
+    userId
+      ? eq(InboxConversationsTable.userId, userId)
+      : eq(InboxConversationsTable.visitorId, visitorId ?? ""),
+  );
+}
 
 export const inboxRouter = createTRPCRouter({
   list: protectedProcedure
@@ -202,51 +241,101 @@ export const inboxRouter = createTRPCRouter({
         .limit(10);
     }),
 
-  /** The signed-in visitor's own web thread, used by the site widget. */
+  /** The visitor's own web thread (signed in, or anonymous via the signed cookie), used by the site widget. */
   web: createTRPCRouter({
-    thread: protectedProcedure.query(async ({ ctx }) => {
-      const conversation = await ctx.db.query.InboxConversationsTable.findFirst(
-        {
-          where: and(
-            eq(InboxConversationsTable.userId, ctx.session.user.id),
-            eq(InboxConversationsTable.channel, "web"),
-          ),
-        },
-      );
-      if (!conversation) return { owner: "ai" as const, messages: [] };
-      const messages = await ctx.db.query.InboxMessagesTable.findMany({
+    thread: baseProcedure.query(async ({ ctx }) => {
+      const user = activeUser(ctx.session);
+      const visitorId = user ? null : readVisitorId(ctx.cookies);
+      const conversation =
+        user || visitorId
+          ? await ctx.db.query.InboxConversationsTable.findFirst({
+              where: webThreadFilter(user?.id ?? null, visitorId),
+            })
+          : undefined;
+      if (!conversation) {
+        return { owner: "ai" as const, awaitingReply: false, messages: [] };
+      }
+      const rows = await ctx.db.query.InboxMessagesTable.findMany({
         where: eq(InboxMessagesTable.conversationId, conversation.id),
         orderBy: asc(InboxMessagesTable.createdAt),
         limit: MESSAGE_LIMIT,
-        columns: { id: true, sender: true, body: true, createdAt: true },
+        columns: {
+          id: true,
+          sender: true,
+          body: true,
+          createdAt: true,
+          screen: true,
+        },
       });
-      return { owner: conversation.owner, messages };
+      const last = rows.at(-1);
+      // A reply is coming only if the agent owns the chat and the last
+      // message got past the junk filter (the filter's reason stays private).
+      const awaitingReply =
+        conversation.owner === "ai" &&
+        last?.sender === "customer" &&
+        last.screen === null;
+      return {
+        owner: conversation.owner,
+        awaitingReply,
+        messages: rows.map(({ id, sender, body, createdAt }) => ({
+          id,
+          sender,
+          body,
+          createdAt,
+        })),
+      };
     }),
 
-    send: protectedProcedure
-      .input(z.object({ body: bodySchema }))
-      .mutation(async ({ ctx, input }) => {
-        const user = ctx.session.user;
-        const existing = await ctx.db.query.InboxConversationsTable.findFirst({
-          where: and(
-            eq(InboxConversationsTable.userId, user.id),
-            eq(InboxConversationsTable.channel, "web"),
-          ),
-        });
-        const conversation =
-          existing ??
+    send: baseProcedure
+      .input(sendInputSchema)
+      .mutation(async ({ ctx, input: rawInput }) => {
+        const { guard, data: input } = splitBotGuardFields(rawInput);
+        const user = activeUser(ctx.session);
+        const ip = clientIpFrom(await headers());
+
+        let visitorId = user ? null : readVisitorId(ctx.cookies);
+        let conversation =
+          user || visitorId
+            ? await ctx.db.query.InboxConversationsTable.findFirst({
+                where: webThreadFilter(user?.id ?? null, visitorId),
+              })
+            : undefined;
+
+        // The first message of a new anonymous thread must come from a human.
+        if (!user && !conversation) {
+          await requireHumanSubmission("chat", guard, ctx.t);
+          visitorId ??= issueVisitorId(ctx.cookies);
+        }
+
+        const senderId = user?.id ?? visitorId;
+        if (!senderId) throw new TRPCError({ code: "BAD_REQUEST" });
+        if (await isSendBurstExceeded(senderId, ip)) {
+          throw new TRPCError({
+            code: "TOO_MANY_REQUESTS",
+            message: ctx.t("common.botGuard.tooManyRequests"),
+          });
+        }
+
+        conversation ??=
           (
             await ctx.db
               .insert(InboxConversationsTable)
               .values({
                 channel: "web",
-                userId: user.id,
-                contactName: user.name ?? user.email,
+                userId: user?.id ?? null,
+                visitorId: user ? null : visitorId,
+                contactName: user ? (user.name ?? user.email) : null,
               })
+              .onConflictDoNothing()
               .returning()
-          )[0];
+          )[0] ??
+          (await ctx.db.query.InboxConversationsTable.findFirst({
+            where: webThreadFilter(user?.id ?? null, visitorId),
+          }));
+        if (!conversation) throw new TRPCError({ code: "CONFLICT" });
+
         const now = new Date();
-        const [recent] = await ctx.db
+        const [burst] = await ctx.db
           .select({ total: count() })
           .from(InboxMessagesTable)
           .where(
@@ -259,36 +348,53 @@ export const inboxRouter = createTRPCRouter({
               ),
             ),
           );
-        if ((recent?.total ?? 0) >= WEB_RATE_LIMIT) {
+        if ((burst?.total ?? 0) >= WEB_RATE_LIMIT) {
           throw new TRPCError({ code: "TOO_MANY_REQUESTS" });
         }
-        const [message] = await ctx.db
-          .insert(InboxMessagesTable)
-          .values({
+
+        // The thread as it was before this message: what the junk filter compares against.
+        const before = await ctx.db.query.InboxMessagesTable.findMany({
+          where: eq(InboxMessagesTable.conversationId, conversation.id),
+          orderBy: desc(InboxMessagesTable.createdAt),
+          limit: RECENT_LIMIT,
+          columns: { sender: true, body: true, createdAt: true },
+        });
+        const recent = before.reverse().map((m) => ({
+          text: m.body,
+          at: m.createdAt,
+          fromCustomer: m.sender === "customer",
+        }));
+
+        const message = await recordWebCustomerMessage({
+          conversationId: conversation.id,
+          body: input.body,
+        });
+
+        try {
+          const outcome = await routeCustomerMessage(
+            {
+              conversationId: conversation.id,
+              messageId: message.id,
+              channel: "web",
+              senderId,
+              text: input.body,
+              recent,
+              now,
+            },
+            intakeDeps,
+          );
+          console.info("[agent] web intake", {
             conversationId: conversation.id,
-            direction: "inbound",
-            sender: "customer",
-            body: input.body,
-            delivery: "received",
-          })
-          .returning({ id: InboxMessagesTable.id });
-        await ctx.db
-          .update(InboxConversationsTable)
-          .set({
-            lastMessagePreview: previewOf(input.body),
-            lastMessageAt: now,
-            lastInboundAt: now,
-            unreadCount: sql`${InboxConversationsTable.unreadCount} + 1`,
-            status: "open",
-          })
-          .where(eq(InboxConversationsTable.id, conversation.id));
-        await sendEventSafely(
-          inboxWebMessageEvent.create({
+            outcome: outcome.kind,
+            length: input.body.length,
+          });
+        } catch (error) {
+          // The message is stored; a failed screen must not look like a failed send.
+          console.error("[agent] web intake failed", {
             conversationId: conversation.id,
-            messageId: message.id,
-          }),
-          { conversationId: conversation.id },
-        );
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
         return { messageId: message.id };
       }),
   }),

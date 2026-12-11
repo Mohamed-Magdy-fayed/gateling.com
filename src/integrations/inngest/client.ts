@@ -100,7 +100,10 @@ export const inboxOutboundRequestedEvent = eventType(
   { schema: z.object({ messageId: z.string() }) },
 );
 
-/** A signed-in visitor wrote in the site widget; ask the AI to answer unless a human owns the chat. */
-export const inboxWebMessageEvent = eventType("inbox/web-message", {
-  schema: z.object({ conversationId: z.string(), messageId: z.string() }),
+/**
+ * A customer message got past the junk filter; the in-app agent should answer
+ * (debounced per conversation, skipped while a human owns the chat).
+ */
+export const agentMessageReceivedEvent = eventType("agent/message.received", {
+  schema: z.object({ conversationId: z.string() }),
 });

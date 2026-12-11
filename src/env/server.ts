@@ -52,10 +52,12 @@ export const env = createEnv({
     WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
     WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).optional(),
 
-    // Hermes (the AI agent). The inbox forwards signed Meta deliveries here
-    // while a conversation's owner is `ai`, and asks it for web-chat replies.
+    // Hermes (the owner's personal agent). The inbox forwards signed Meta
+    // deliveries here while a conversation's owner is `ai` (to be narrowed
+    // to the owner's own number, ADR-0013). The token guards
+    // `/api/inbox/ai-outbound`, where Hermes reports its WhatsApp replies; the
+    // site chat no longer calls Hermes.
     HERMES_WEBHOOK_URL: z.url().optional(),
-    HERMES_WEB_CHAT_URL: z.url().optional(),
     HERMES_WEB_CHAT_TOKEN: z.string().min(1).optional(),
 
     // The in-app customer agent (features/system/agent, ADR-0013). Unset, it

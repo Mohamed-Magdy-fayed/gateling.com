@@ -13,8 +13,9 @@ The customer agent, for both site-chat visitors and WhatsApp customers, runs ins
 - Junk never reaches the model: a pure filter (`screenMessage`) drops repeats and repeated greetings, answers a first greeting with a fixed welcome, and strikes gibberish and abuse. Three strikes mute the sender for 24 hours.
 - Spend is capped in Redis: a per-sender daily budget (default 20 model calls) and a global daily budget (default 900), both editable in system settings. Past the budget the sender gets a fixed "leave your details" reply.
 - The model answers through a validated JSON contract (`reply` plus one `action`), not native tool calls, because free models differ in tool-call support. Booking actions call the in-process booking services; the phone and name come from the conversation record, never from model text.
+- Site chat is open to anonymous visitors: a signed httpOnly cookie (`JWT_SECRET_KEY`, HMAC) keys their thread by `visitorId`; the first message of a new anonymous thread needs a Turnstile token, and sends are burst-limited per visitor and per IP in Redis.
 - What stays from ADR-0012: the inbox tables, gateling.com owning `/api/webhooks/meta`, and the `owner` (`ai` / `human`) switch. `ai` now means the in-app agent; `human` stops it for that thread.
-- The owner's own WhatsApp number is routed differently: messages from `OWNER_WHATSAPP_NUMBER` are forwarded, re-signed, to the personal Hermes at `HERMES_WEBHOOK_URL` (an ngrok address) and never reach the customer agent. `HERMES_WEB_CHAT_URL` and `HERMES_WEB_CHAT_TOKEN` are retired.
+- The owner's own WhatsApp number is routed differently: messages from `OWNER_WHATSAPP_NUMBER` are forwarded, re-signed, to the personal Hermes at `HERMES_WEBHOOK_URL` (an ngrok address) and never reach the customer agent. `HERMES_WEB_CHAT_URL` is retired (removed in increment 3). `HERMES_WEB_CHAT_TOKEN` stays for now: it guards `/api/inbox/ai-outbound`, where Hermes reports its WhatsApp replies.
 
 ## Alternatives considered
 - **Keep Hermes as the customer agent:** depends on a PC and a tunnel being up, and cannot share the booking services' database transactions.
