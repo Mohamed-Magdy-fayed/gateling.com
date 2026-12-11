@@ -76,7 +76,7 @@ import { buildSystemPrompt } from "./prompt";
  */
 
 export const AGENT_ACTOR_ID = "system:site-agent";
-const HISTORY_LIMIT = 12;
+const HISTORY_LIMIT = 30;
 const MAX_MESSAGE_CHARS = 1000;
 const MAX_OFFERED_SLOTS = 4;
 const MAX_REPLY_CHARS = 1500;
@@ -120,7 +120,7 @@ export const agentReplySchema = z
 export type AgentReply = z.infer<typeof agentReplySchema>;
 
 export type ModelCallRecord = {
-  purpose: "reply" | "repair";
+  purpose: "reply" | "repair" | "repeat";
   model: string | null;
   /** HTTP requests this call used (2 when the first was retried). */
   attempts: number;
@@ -379,6 +379,12 @@ function cairoDate(now: Date, timezone: string): string {
 const REPAIR_INSTRUCTION =
   'Your last answer was not a valid JSON object of the required shape. Answer again with ONLY the JSON object {"reply": "...", "action": {"type": "..."}} and nothing else.';
 
+const REPEAT_INSTRUCTION =
+  'You repeated your previous message. The customer\'s last message changes things: answer it directly, applying any correction, without repeating yourself. Reply in the same JSON format {"reply": "...", "action": {"type": "..."}}.';
+
+const normalise = (text: string) =>
+  text.toLowerCase().replace(/\s+/g, " ").trim();
+
 export async function runAgentTurn(
   input: { conversationId: string },
   deps: TurnDeps = defaultDeps,
@@ -450,6 +456,31 @@ export async function runAgentTurn(
     return fallback(code);
   }
   if (!parsed) return fallback("invalid_output");
+
+  // Repeat guard: a model that says the same thing twice ignored the
+  // customer's last message. Ask once more; never fail the turn over it.
+  const previousAgent = [...thread.messages]
+    .reverse()
+    .find((message) => message.sender !== "customer");
+  if (
+    previousAgent &&
+    parsed.reply &&
+    normalise(parsed.reply) === normalise(clean(previousAgent.body))
+  ) {
+    try {
+      const again = await ask("repeat", [
+        ...messages,
+        { role: "assistant", content: parsed.reply.slice(0, MAX_REPLY_CHARS) },
+        { role: "user", content: REPEAT_INSTRUCTION },
+      ]);
+      const retry = agentReplySchema.safeParse(parseModelJson(again)).data;
+      if (retry && normalise(retry.reply) !== normalise(parsed.reply)) {
+        parsed = retry;
+      }
+    } catch {
+      console.error("[agent] repeat guard call failed");
+    }
+  }
 
   const { action } = parsed;
   const reply = parsed.reply.slice(0, MAX_REPLY_CHARS);

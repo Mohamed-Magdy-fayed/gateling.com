@@ -9,6 +9,8 @@ vi.mock("@/env/server", () => ({ env }));
 
 import {
   chatCompletion,
+  DEFAULT_OPENROUTER_MODEL,
+  FALLBACK_OPENROUTER_MODEL,
   OPENROUTER_URL,
   OpenRouterError,
   parseModelJson,
@@ -58,17 +60,18 @@ describe("chatCompletion", () => {
     const headers = calls[0].init.headers as Record<string, string>;
     expect(headers.Authorization).toBe("Bearer sk-or-test-key");
     const body = JSON.parse(String(calls[0].init.body));
-    expect(body.model).toBe("nvidia/nemotron-3.5-lightning:free");
+    expect(body.model).toBe("nvidia/nemotron-3.5-super-vl:free");
+    expect(body.reasoning).toEqual({ enabled: false });
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages).toEqual(messages);
   });
 
   test("uses OPENROUTER_MODEL when set", async () => {
-    env.OPENROUTER_MODEL = "nvidia/nemotron-3.5-lightning:free";
+    env.OPENROUTER_MODEL = "vendor/other:free";
     const { fetchImpl, calls } = scripted([ok("{}")]);
     await chatCompletion({ messages, fetchImpl });
     expect(JSON.parse(String(calls[0].init.body)).model).toBe(
-      "nvidia/nemotron-3.5-lightning:free",
+      "vendor/other:free",
     );
   });
 
@@ -92,13 +95,18 @@ describe("chatCompletion", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  test("gives up after one retry", async () => {
+  test("gives up after one retry and one fallback attempt", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const { fetchImpl } = scripted([{ status: 429 }, { status: 429 }, ok("{}")]);
+    const { fetchImpl } = scripted([
+      { status: 429 },
+      { status: 429 },
+      { status: 429 },
+      ok("{}"),
+    ]);
     await expect(
       chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
     ).rejects.toMatchObject({ code: "http", status: 429 });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
   test("does not retry a 4xx other than 429", async () => {
@@ -119,12 +127,17 @@ describe("chatCompletion", () => {
     expect(result.attempts).toBe(2);
   });
 
-  test("a network error is not retried", async () => {
-    const { fetchImpl } = scripted([{ throws: new Error("boom") }, ok("{}")]);
+  test("a network error is not retried on the same model", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { fetchImpl } = scripted([
+      { throws: new Error("boom") },
+      { throws: new Error("boom") },
+      ok("{}"),
+    ]);
     await expect(
       chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
     ).rejects.toMatchObject({ code: "network" });
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   test("aborts a slow request after the timeout", async () => {
@@ -142,10 +155,11 @@ describe("chatCompletion", () => {
   });
 
   test("empty content is an error", async () => {
-    const { fetchImpl } = scripted([ok("   ")]);
-    await expect(chatCompletion({ messages, fetchImpl })).rejects.toBeInstanceOf(
-      OpenRouterError,
-    );
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { fetchImpl } = scripted([ok("   "), ok("   "), ok("   ")]);
+    await expect(
+      chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
+    ).rejects.toBeInstanceOf(OpenRouterError);
   });
 
   test("never logs the key or the message text", async () => {
@@ -160,6 +174,113 @@ describe("chatCompletion", () => {
     const logged = JSON.stringify([...warn.mock.calls, ...error.mock.calls]);
     expect(logged).not.toContain("sk-or-test-key");
     expect(logged).not.toContain("my secret question");
+  });
+});
+
+describe("fallback model", () => {
+  const usedModels = (calls: Array<{ init: RequestInit }>) =>
+    calls.map((c) => JSON.parse(String(c.init.body)).model);
+
+  test("the default is super-vl and the fallback is ultra", () => {
+    expect(DEFAULT_OPENROUTER_MODEL).toBe("nvidia/nemotron-3.5-super-vl:free");
+    expect(FALLBACK_OPENROUTER_MODEL).toBe(
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+    );
+  });
+
+  test("falls back after the primary's retry fails on 429 and reports the model used", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { fetchImpl, calls } = scripted([
+      { status: 429 },
+      { status: 429 },
+      ok('{"reply":"hi"}', FALLBACK_OPENROUTER_MODEL),
+    ]);
+    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
+    expect(result.attempts).toBe(3);
+    expect(usedModels(calls)).toEqual([
+      DEFAULT_OPENROUTER_MODEL,
+      DEFAULT_OPENROUTER_MODEL,
+      FALLBACK_OPENROUTER_MODEL,
+    ]);
+    expect(JSON.parse(String(calls[2].init.body)).reasoning).toEqual({
+      enabled: false,
+    });
+    expect(warn).toHaveBeenCalledWith(
+      `[agent] openrouter fallback to ${FALLBACK_OPENROUTER_MODEL} (http 429)`,
+    );
+  });
+
+  test("falls back on a 5xx", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { fetchImpl } = scripted([
+      { status: 503 },
+      { status: 503 },
+      ok("{}", FALLBACK_OPENROUTER_MODEL),
+    ]);
+    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
+  });
+
+  test("falls back on empty content after its retry", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { fetchImpl, calls } = scripted([
+      ok("  "),
+      ok("  "),
+      ok("{}", FALLBACK_OPENROUTER_MODEL),
+    ]);
+    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
+    expect(usedModels(calls).at(-1)).toBe(FALLBACK_OPENROUTER_MODEL);
+  });
+
+  test("falls back on a timeout", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    let n = 0;
+    const fetchImpl = vi.fn((_url: string | URL | Request, init?: RequestInit) => {
+      n += 1;
+      if (n === 1) {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        });
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify(ok("{}", FALLBACK_OPENROUTER_MODEL).body)),
+      );
+    }) as unknown as typeof fetch;
+    const result = await chatCompletion({ messages, fetchImpl, timeoutMs: 10 });
+    expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  test("falls back on a network error", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { fetchImpl } = scripted([
+      { throws: new Error("boom") },
+      ok("{}", FALLBACK_OPENROUTER_MODEL),
+    ]);
+    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
+  });
+
+  test("a 401 does not fall back", async () => {
+    const { fetchImpl } = scripted([{ status: 401 }, ok("{}")]);
+    await expect(
+      chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
+    ).rejects.toMatchObject({ code: "http", status: 401 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  test("no fallback when the primary already is the fallback model", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    env.OPENROUTER_MODEL = FALLBACK_OPENROUTER_MODEL;
+    const { fetchImpl } = scripted([{ status: 429 }, { status: 429 }, ok("{}")]);
+    await expect(
+      chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
+    ).rejects.toMatchObject({ code: "http", status: 429 });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });
 

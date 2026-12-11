@@ -62,7 +62,7 @@ export const env = createEnv({
 
     // The in-app customer agent (features/system/agent, ADR-0013). Unset, it
     // answers with its fixed fallback reply. The model defaults to
-    // the free nvidia/nemotron-3.5-lightning:free; non-free ids are refused.
+    // the free nvidia/nemotron-3.5-super-vl:free (fallback: nemotron-3-ultra-550b-a55b:free); non-free ids are refused.
     OPENROUTER_API_KEY: z.string().min(1).optional(),
     OPENROUTER_MODEL: z.string().min(1).optional(),
 

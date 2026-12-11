@@ -1,20 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { MessageCircle, XIcon } from "lucide-react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/features/core/auth/nextjs/components/auth-provider";
 import {
@@ -22,6 +14,15 @@ import {
   isBotGuardRejection,
   useBotGuard,
 } from "@/features/core/bot-guard/client/use-bot-guard";
+import {
+  AdjutantAvatar,
+  TeamAvatar,
+  VisitorAvatar,
+} from "@/features/core/chat-widget/chat-avatars";
+import {
+  type ChatSender,
+  markRuns,
+} from "@/features/core/chat-widget/message-runs";
 import { useTranslation } from "@/features/core/i18n/client";
 import { useTRPC } from "@/integrations/trpc/client";
 import { trackGaEvent } from "@/lib/ga4";
@@ -37,43 +38,109 @@ const TYPING_MAX_MS = 30_000;
  * Floating chat that replaced the WhatsApp link. Open to everyone: a signed-in
  * visitor keeps their account thread, an anonymous one gets a cookie thread
  * (and passes a Turnstile check before the first message). The thread is
- * stored in the inbox the admins read, and the in-app agent answers until a
- * teammate takes the chat over.
+ * stored in the inbox the admins read, and the in-app agent (Adjutant)
+ * answers until a teammate takes the chat over.
+ *
+ * The panel is non-modal: no backdrop, no scroll lock, no focus trap, so the
+ * page behind stays scrollable and clickable while the chat is open.
  */
 export function SiteChatWidget() {
   const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
   const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const descriptionId = useId();
 
-  function handleOpenChange(next: boolean) {
-    setOpen(next);
-    if (next) {
-      trackPixelEvent("Contact", { content_name: "Chat" });
-      trackGaEvent("contact", { method: "chat" });
-    }
+  function openChat() {
+    setOpen(true);
+    trackPixelEvent("Contact", { content_name: "Chat" });
+    trackGaEvent("contact", { method: "chat" });
+  }
+
+  function closeChat() {
+    setOpen(false);
+    toggleRef.current?.focus();
   }
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetTrigger
-        render={
-          <Button
-            size="icon-lg"
-            aria-label={t("chatWidget.open")}
-            className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-40 size-12 rounded-full shadow-lg transition-transform duration-500 hover:scale-110 active:scale-95 md:bottom-4"
-          />
-        }
+    <>
+      <Button
+        ref={toggleRef}
+        size="icon-lg"
+        aria-label={open ? t("chatWidget.close") : t("chatWidget.open")}
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        onClick={() => (open ? closeChat() : openChat())}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && open) closeChat();
+        }}
+        className="fixed end-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 size-12 rounded-full shadow-lg transition-transform duration-500 hover:scale-110 active:scale-95 md:bottom-4"
       >
-        <MessageCircle aria-hidden className="size-6" />
-      </SheetTrigger>
-      <SheetContent side="right" className="w-full sm:max-w-md">
-        <SheetHeader className="border-b">
-          <SheetTitle>{t("chatWidget.title")}</SheetTitle>
-          <SheetDescription>{t("chatWidget.subtitle")}</SheetDescription>
-        </SheetHeader>
-        {open && <ChatThread isAuthenticated={isAuthenticated} />}
-      </SheetContent>
-    </Sheet>
+        {open ? (
+          <XIcon aria-hidden className="size-6" />
+        ) : (
+          <MessageCircle aria-hidden className="size-6" />
+        )}
+      </Button>
+      {open && (
+        <div
+          id={panelId}
+          role="dialog"
+          aria-modal="false"
+          aria-label={t("chatWidget.title")}
+          aria-describedby={descriptionId}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              closeChat();
+            }
+          }}
+          className={cn(
+            "fixed z-50 flex flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl",
+            "fade-in-0 slide-in-from-bottom-2 animate-in duration-200 motion-reduce:animate-none",
+            // Phones: nearly full width, sitting above the floating button
+            // (which sits above the bottom tab bar).
+            "start-3 end-3 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] h-[min(36rem,calc(100dvh-9.25rem-env(safe-area-inset-bottom)))]",
+            // Wider screens: a fixed-width panel on the button's side.
+            "sm:start-auto sm:end-4 sm:w-[25rem]",
+            "md:bottom-20 md:h-[min(40rem,calc(100dvh-6.5rem))]",
+          )}
+        >
+          <div className="flex items-start gap-3 border-b px-4 py-3">
+            <AdjutantAvatar
+              className="size-9"
+              label={t("chatWidget.senderAi")}
+            />
+            <div className="min-w-0 flex-1">
+              <h2 className="font-semibold text-sm leading-tight">
+                {t("chatWidget.senderAi")}
+                <span className="font-normal text-muted-foreground">
+                  {" · "}
+                  {t("chatWidget.assistantRole")}
+                </span>
+              </h2>
+              <p
+                id={descriptionId}
+                className="mt-0.5 text-muted-foreground text-xs leading-snug"
+              >
+                {t("chatWidget.subtitle")}
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("chatWidget.close")}
+              onClick={closeChat}
+              className="-me-1.5 shrink-0"
+            >
+              <XIcon aria-hidden />
+            </Button>
+          </div>
+          <ChatThread isAuthenticated={isAuthenticated} />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -92,6 +159,19 @@ function HumanCheck({ guardRef }: { guardRef: RefObject<BotGuard | null> }) {
   return <div className="relative px-3 pt-3">{guard.widget}</div>;
 }
 
+type ChatLine = {
+  id: string;
+  sender: ChatSender;
+  body: string;
+  typing?: boolean;
+};
+
+function SenderAvatar({ sender }: { sender: ChatSender }) {
+  if (sender === "ai") return <AdjutantAvatar decorative />;
+  if (sender === "admin") return <TeamAvatar />;
+  return <VisitorAvatar decorative />;
+}
+
 function ChatThread({ isAuthenticated }: { isAuthenticated: boolean }) {
   const trpc = useTRPC();
   const qc = useQueryClient();
@@ -100,7 +180,13 @@ function ChatThread({ isAuthenticated }: { isAuthenticated: boolean }) {
   const [sentAt, setSentAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const guardRef = useRef<BotGuard | null>(null);
+
+  // Focus moves into the message box when the panel opens.
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   const thread = useQuery({
     ...trpc.inbox.web.thread.queryOptions(),
@@ -162,50 +248,80 @@ function ChatThread({ isAuthenticated }: { isAuthenticated: boolean }) {
   }
 
   const senderLabel = {
-    customer: "",
+    customer: t("chatWidget.senderYou"),
     ai: t("chatWidget.senderAi"),
     admin: t("chatWidget.senderTeam"),
   } as const;
 
+  // The greeting opens Adjutant's first run; "typing" is only shown while the
+  // agent owns the chat, so it continues Adjutant's side too.
+  const lines: ChatLine[] = [
+    { id: "greeting", sender: "ai", body: t("chatWidget.greeting") },
+    ...messages.map(({ id, sender, body }) => ({ id, sender, body })),
+    ...(typing
+      ? [
+          {
+            id: "typing",
+            sender: "ai" as const,
+            body: t("chatWidget.typing"),
+            typing: true,
+          },
+        ]
+      : []),
+  ];
+  const runs = markRuns(lines.map((line) => line.sender));
+
   return (
     <>
       <ScrollArea className="flex-1 p-4" aria-live="polite">
-        <ol className="flex flex-col gap-2">
-          <li className="max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm">
-            {t("chatWidget.greeting")}
-          </li>
-          {messages.map((m) => {
-            const mine = m.sender === "customer";
+        <ol className="flex flex-col gap-1">
+          {lines.map((line, i) => {
+            const mine = line.sender === "customer";
+            const { startsRun, endsRun } = runs[i] ?? {
+              startsRun: true,
+              endsRun: true,
+            };
             return (
               <li
-                key={m.id}
-                className={cn("flex", mine ? "justify-end" : "justify-start")}
+                key={line.id}
+                data-sender={line.sender}
+                data-testid={line.typing ? "chat-typing" : undefined}
+                className={cn(
+                  "flex items-end gap-2",
+                  mine && "flex-row-reverse",
+                  startsRun && i > 0 && "mt-2",
+                )}
               >
+                {endsRun ? (
+                  <SenderAvatar sender={line.sender} />
+                ) : (
+                  <span aria-hidden className="size-7 shrink-0" />
+                )}
                 <div
                   className={cn(
-                    "max-w-[85%] rounded-lg px-3 py-2 text-sm",
+                    "max-w-[80%] rounded-2xl px-3 py-2 text-sm",
                     mine
                       ? "bg-primary text-primary-foreground"
                       : "bg-muted text-foreground",
+                    endsRun && (mine ? "rounded-ee-sm" : "rounded-es-sm"),
+                    line.typing && "text-muted-foreground",
                   )}
                 >
-                  {!mine && (
-                    <p className="mb-0.5 font-medium text-[0.65rem] opacity-70">
-                      {senderLabel[m.sender]}
-                    </p>
-                  )}
-                  <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                  {startsRun &&
+                    (mine ? (
+                      <span className="sr-only">
+                        {senderLabel[line.sender]}
+                      </span>
+                    ) : (
+                      <p className="mb-0.5 font-medium text-[0.65rem] opacity-70">
+                        {senderLabel[line.sender]}
+                      </p>
+                    ))}
+                  <p className="whitespace-pre-wrap break-words">{line.body}</p>
                 </div>
               </li>
             );
           })}
-          {typing && (
-            <li className="flex justify-start">
-              <div className="max-w-[85%] rounded-lg bg-muted px-3 py-2 text-muted-foreground text-sm">
-                {t("chatWidget.typing")}
-              </div>
-            </li>
-          )}
         </ol>
         <div ref={bottomRef} />
       </ScrollArea>
@@ -218,6 +334,7 @@ function ChatThread({ isAuthenticated }: { isAuthenticated: boolean }) {
         }}
       >
         <Textarea
+          ref={inputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -230,6 +347,7 @@ function ChatThread({ isAuthenticated }: { isAuthenticated: boolean }) {
           aria-label={t("chatWidget.placeholder")}
           rows={2}
           maxLength={MAX_LENGTH}
+          className="max-h-32"
         />
         <Button type="submit" disabled={send.isPending || !draft.trim()}>
           {t("chatWidget.send")}

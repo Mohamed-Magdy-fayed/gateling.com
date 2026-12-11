@@ -13,8 +13,14 @@ import { env } from "@/env/server";
  */
 
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-/** Same free model the owner's personal Hermes uses. */
-export const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3.5-lightning:free";
+/**
+ * Primary model. Lightning ignored customers' corrections and repeated its
+ * previous summary, so the agent uses super-vl (reasoning off).
+ */
+export const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
+/** One attempt on this model when the primary fails in a retryable way. */
+export const FALLBACK_OPENROUTER_MODEL =
+  "nvidia/nemotron-3-ultra-550b-a55b:free";
 
 /** Only free models may run: an id ending in ":free" or the free router. */
 export function isFreeModel(model: string): boolean {
@@ -131,36 +137,35 @@ async function requestOnce(
   }
 }
 
-/**
- * One chat completion. Retries once, after a short pause, on HTTP 429 or 5xx
- * (including a 200 whose body carries such an error code). Timeouts and
- * network errors are not retried: they already used the time budget.
- */
-export async function chatCompletion(
-  options: ChatOptions,
-): Promise<ChatCompletion> {
-  const apiKey = env.OPENROUTER_API_KEY;
-  if (!apiKey) {
-    throw new OpenRouterError(
-      "not_configured",
-      "OPENROUTER_API_KEY is not set.",
-    );
-  }
-  const configured = env.OPENROUTER_MODEL ?? DEFAULT_OPENROUTER_MODEL;
-  if (!isFreeModel(configured)) {
-    console.warn("[agent] OPENROUTER_MODEL is not a free model; using the default");
-  }
-  const model = isFreeModel(configured) ? configured : DEFAULT_OPENROUTER_MODEL;
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const timeoutMs = options.timeoutMs ?? OPENROUTER_TIMEOUT_MS;
+type Requester = {
+  fetchImpl: typeof fetch;
+  apiKey: string;
+  messages: ChatMessage[];
+  timeoutMs: number;
+  retryDelayMs: number;
+  /** HTTP requests made so far, across the primary and the fallback. */
+  requests: number;
+};
 
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
+/**
+ * Runs one model: up to `maxAttempts` requests, retrying after a short pause
+ * on HTTP 429 or 5xx (including a 200 whose body carries such an error code)
+ * and on empty content. Timeouts and network errors are not retried here:
+ * they already used the time budget.
+ */
+async function runModel(
+  ctx: Requester,
+  model: string,
+  maxAttempts: number,
+): Promise<ChatCompletion> {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    ctx.requests += 1;
     const { status, body } = await requestOnce(
-      fetchImpl,
-      apiKey,
+      ctx.fetchImpl,
+      ctx.apiKey,
       model,
-      options.messages,
-      timeoutMs,
+      ctx.messages,
+      ctx.timeoutMs,
     );
     const parsed = responseSchema.safeParse(body);
     const bodyCode = parsed.success ? parsed.data.error?.code : undefined;
@@ -176,9 +181,9 @@ export async function chatCompletion(
           : null;
 
     if (failedStatus !== null) {
-      if (attempt === 1 && isRetryable(failedStatus)) {
+      if (attempt < maxAttempts && isRetryable(failedStatus)) {
         console.warn(`[agent] openrouter ${failedStatus}, retrying once`);
-        await sleep(options.retryDelayMs ?? RETRY_DELAY_MS);
+        await sleep(ctx.retryDelayMs);
         continue;
       }
       throw new OpenRouterError(
@@ -199,18 +204,72 @@ export async function chatCompletion(
       console.warn(
         `[agent] openrouter empty content (model ${routed}, finish ${finish}, attempt ${attempt})`,
       );
-      // Another free model may answer; retry once like a 5xx.
-      if (attempt === 1) continue;
+      if (attempt < maxAttempts) continue;
       throw new OpenRouterError("empty", "OpenRouter returned no content.");
     }
     return {
       content,
-      model: parsed.success ? (parsed.data.model ?? null) : null,
-      attempts: attempt,
+      model: parsed.success ? (parsed.data.model ?? model) : model,
+      attempts: ctx.requests,
     };
   }
-  // Unreachable: the loop returns or throws on its second pass.
+  // Unreachable: the loop returns or throws on its last pass.
   throw new OpenRouterError("http", "OpenRouter request failed.");
+}
+
+/** Worth trying the fallback model: the primary may be busy or down. */
+function isFallbackWorthy(error: unknown): error is OpenRouterError {
+  if (!(error instanceof OpenRouterError)) return false;
+  if (error.code === "http") return isRetryable(error.status ?? 0);
+  return (
+    error.code === "timeout" || error.code === "network" || error.code === "empty"
+  );
+}
+
+/**
+ * One chat completion on the primary model (retried once on 429/5xx or empty
+ * content). When that still fails in a retryable way (429, 5xx, timeout,
+ * network error, empty content), one single attempt is made on the fallback
+ * model before the error is thrown. `model` in the result is the model that
+ * actually answered.
+ */
+export async function chatCompletion(
+  options: ChatOptions,
+): Promise<ChatCompletion> {
+  const apiKey = env.OPENROUTER_API_KEY;
+  if (!apiKey) {
+    throw new OpenRouterError(
+      "not_configured",
+      "OPENROUTER_API_KEY is not set.",
+    );
+  }
+  const configured = env.OPENROUTER_MODEL ?? DEFAULT_OPENROUTER_MODEL;
+  if (!isFreeModel(configured)) {
+    console.warn("[agent] OPENROUTER_MODEL is not a free model; using the default");
+  }
+  const model = isFreeModel(configured) ? configured : DEFAULT_OPENROUTER_MODEL;
+  const ctx: Requester = {
+    fetchImpl: options.fetchImpl ?? fetch,
+    apiKey,
+    messages: options.messages,
+    timeoutMs: options.timeoutMs ?? OPENROUTER_TIMEOUT_MS,
+    retryDelayMs: options.retryDelayMs ?? RETRY_DELAY_MS,
+    requests: 0,
+  };
+
+  try {
+    return await runModel(ctx, model, 2);
+  } catch (error) {
+    if (model === FALLBACK_OPENROUTER_MODEL || !isFallbackWorthy(error)) {
+      throw error;
+    }
+    const reason =
+      error.code === "http" ? `http ${error.status ?? "error"}` : error.code;
+    console.warn(
+      `[agent] openrouter fallback to ${FALLBACK_OPENROUTER_MODEL} (${reason})`,
+    );
+    return runModel(ctx, FALLBACK_OPENROUTER_MODEL, 1);
+  }
 }
 
 const FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;

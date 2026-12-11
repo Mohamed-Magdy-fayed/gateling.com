@@ -18,6 +18,12 @@ describe("the system prompt", () => {
     expect(prompt).toContain("not_a_fit");
   });
 
+  test("tells the agent to apply corrections and never repeat itself", () => {
+    expect(SOUL).toContain("corrects your summary, rewrite it");
+    expect(SOUL).toContain("Never repeat a previous message of yours word for word");
+    expect(SOUL).toContain("Only state what the customer actually said");
+  });
+
   test("keeps the no-prices and no-budget rules", () => {
     expect(SOUL).toContain("never quote prices or timelines");
     expect(SOUL).toContain("Do NOT ask about budget");

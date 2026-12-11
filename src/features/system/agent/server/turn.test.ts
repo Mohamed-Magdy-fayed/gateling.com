@@ -296,9 +296,64 @@ describe("invalid model output", () => {
   });
 });
 
+describe("repeat guard", () => {
+  const repeated = "Here is what I understood: a booking system. Did I get that right?";
+  const history = () =>
+    thread([
+      msg("customer", "I need a booking system"),
+      msg("ai", repeated),
+      msg("customer", "No, it is for a gym, not a salon"),
+    ]);
+
+  test("a reply equal to the last agent message triggers one more call and uses the new reply", async () => {
+    const h = harness(history(), [
+      json("  HERE is what I understood:   a booking system. Did I get that right?"),
+      json("Got it, a booking system for your gym. Did I get that right?"),
+    ]);
+    const result = await run(h);
+
+    expect(result.reply).toBe(
+      "Got it, a booking system for your gym. Did I get that right?",
+    );
+    expect(result.outcome).toBe("answered");
+    expect(result.calls.map((c) => c.purpose)).toEqual(["reply", "repeat"]);
+    const sent = h.requests[1].messages;
+    expect(sent.at(-2)?.role).toBe("assistant");
+    expect(sent.at(-1)?.role).toBe("user");
+    expect(sent.at(-1)?.content).toContain("You repeated your previous message");
+  });
+
+  test("keeps the original when the retry is invalid", async () => {
+    const h = harness(history(), [json(repeated), modelReply("not json")]);
+    const result = await run(h);
+    expect(result.reply).toBe(repeated);
+    expect(result.outcome).toBe("answered");
+    expect(result.calls.map((c) => c.purpose)).toEqual(["reply", "repeat"]);
+  });
+
+  test("keeps the original when the retry repeats it too", async () => {
+    const h = harness(history(), [json(repeated), json(repeated)]);
+    expect((await run(h)).reply).toBe(repeated);
+  });
+
+  test("keeps the original when the retry call fails", async () => {
+    const h = harness(history(), [json(repeated), { status: 401 }]);
+    const result = await run(h);
+    expect(result.reply).toBe(repeated);
+    expect(result.outcome).toBe("answered");
+  });
+
+  test("a different reply makes no extra call", async () => {
+    const h = harness(history(), [json("Understood, a gym.")]);
+    const result = await run(h);
+    expect(result.calls).toHaveLength(1);
+  });
+});
+
 describe("model failures", () => {
   test("a provider outage after the retry gives the fallback", async () => {
     const h = harness(thread([msg("customer", "price?")]), [
+      { status: 503 },
       { status: 503 },
       { status: 503 },
     ]);
@@ -306,7 +361,7 @@ describe("model failures", () => {
     expect(result).toMatchObject({ outcome: "fallback", failure: "http" });
     expect(result.reply).toContain("leave your name");
     expect(result.calls).toEqual([]);
-    expect(h.fetchImpl).toHaveBeenCalledTimes(2);
+    expect(h.fetchImpl).toHaveBeenCalledTimes(3);
   });
 
   test("a 429 is retried once and can still succeed", async () => {
