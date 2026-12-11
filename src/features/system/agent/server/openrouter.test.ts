@@ -58,7 +58,7 @@ describe("chatCompletion", () => {
     const headers = calls[0].init.headers as Record<string, string>;
     expect(headers.Authorization).toBe("Bearer sk-or-test-key");
     const body = JSON.parse(String(calls[0].init.body));
-    expect(body.model).toBe("openrouter/free");
+    expect(body.model).toBe("nvidia/nemotron-3.5-lightning:free");
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages).toEqual(messages);
   });

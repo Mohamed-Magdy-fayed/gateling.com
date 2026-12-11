@@ -26,11 +26,18 @@ import {
 import { DEFAULT_BUSINESS_TIMEZONE } from "@/features/system/settings/lib/system-settings-registry";
 
 import {
+  type BriefContact,
+  type BriefDelivery,
+  type BriefDeliveryResult,
+  briefActionSchema,
+} from "../lib/brief";
+import {
   ALREADY_BOOKED,
   type AgentLocale,
   BOOKING_DISABLED,
   BOOKING_ERROR,
   bookedReply,
+  BRIEF_CLOSING,
   CUSTOM_TIME_RECEIVED,
   detectLocale,
   FALLBACK,
@@ -50,6 +57,7 @@ import {
   OpenRouterError,
   parseModelJson,
 } from "./openrouter";
+import { deliverBriefToOwner } from "./brief-deps";
 import { buildSystemPrompt } from "./prompt";
 
 /**
@@ -90,6 +98,13 @@ export const agentActionSchema = z.discriminatedUnion("type", [
     type: z.literal("custom_time"),
     note: z.string().trim().min(1).max(500),
   }),
+  // The brief is only checked loosely here, so a bad brief cannot fail the
+  // whole answer; `briefActionSchema` validates it strictly in the turn.
+  z.object({
+    type: z.literal("brief"),
+    brief: z.unknown(),
+    qualification: z.unknown(),
+  }),
 ]);
 export type AgentAction = z.infer<typeof agentActionSchema>;
 
@@ -119,6 +134,8 @@ export type AgentTurnOutcome =
   | "slots_offered"
   | "booked"
   | "custom_time_requested"
+  | "brief_submitted"
+  | "brief_duplicate"
   | "needs_phone"
   | "booking_error"
   | "fallback"
@@ -159,6 +176,8 @@ export type TurnDeps = {
   listSlots: (days: number) => Promise<ListedSlots>;
   book: (input: BookConsultationInput) => Promise<BookedConsultation>;
   requestCustom: (input: RequestCustomTimeInput) => Promise<{ received: true }>;
+  /** Stores the brief for the owner and emails them; once per conversation per day. */
+  deliverBrief: (delivery: BriefDelivery) => Promise<BriefDeliveryResult>;
   now: () => Date;
 };
 
@@ -197,6 +216,7 @@ const defaultDeps: TurnDeps = {
   listSlots: (days) => listAvailableSlots(db, { days }),
   book: (input) => bookConsultation(db, AGENT_ACTOR_ID, input),
   requestCustom: (input) => requestCustomTime(db, AGENT_ACTOR_ID, input),
+  deliverBrief: deliverBriefToOwner,
   now: () => new Date(),
 };
 
@@ -333,6 +353,16 @@ export function buildOffer(
   });
 }
 
+/** Words that would give the internal verdict away if the model put them in its reply. */
+const VERDICT_LEAK =
+  /not[_ ]a[_ ]fit|needs[_ ]work|verdict|qualification|\bconfidence\b/i;
+
+/** The model's closing thank-you, or the fixed one when it is empty or leaks the verdict. */
+function closingText(reply: string, locale: AgentLocale): string {
+  const text = reply.trim();
+  return text && !VERDICT_LEAK.test(text) ? text : pick(BRIEF_CLOSING, locale);
+}
+
 function cairoDate(now: Date, timezone: string): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
@@ -427,6 +457,15 @@ export async function runAgentTurn(
   if (action.type === "none") return { reply, outcome: "answered", calls };
   if (action.type === "no_reply") {
     return { reply: null, outcome: "no_reply", calls };
+  }
+
+  if (action.type === "brief") {
+    return handleBrief(action, reply, {
+      thread,
+      locale,
+      calls,
+      deps,
+    });
   }
 
   const offerSlots = async (
@@ -550,5 +589,65 @@ export async function runAgentTurn(
       }
     }
     return bookingFailure(error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The brief
+// ---------------------------------------------------------------------------
+
+/**
+ * The end of a discovery interview. The customer only ever sees the closing
+ * reply. A brief that fails validation or delivery never fails the turn: the
+ * closing is still sent and a code is logged (never the brief text).
+ */
+async function handleBrief(
+  action: Extract<AgentAction, { type: "brief" }>,
+  reply: string,
+  context: {
+    thread: Thread;
+    locale: AgentLocale;
+    calls: ModelCallRecord[];
+    deps: TurnDeps;
+  },
+): Promise<AgentTurnResult> {
+  const { thread, locale, calls, deps } = context;
+  const closing = closingText(reply, locale);
+  const parsed = briefActionSchema.safeParse(action);
+  if (!parsed.success) {
+    console.error("[agent] brief rejected: invalid_brief");
+    return { reply: closing, outcome: "answered", calls, failure: "invalid_brief" };
+  }
+
+  const { waId, contactName, channel } = thread.conversation;
+  const contact: BriefContact = {
+    name:
+      oneLine(contactName ?? "", 255) ||
+      parsed.data.brief.customer.name ||
+      (channel === "whatsapp" ? "WhatsApp customer" : "Website visitor"),
+    business: parsed.data.brief.customer.business,
+    phone: waId ? `+${waId}` : phoneFromMessages(thread.messages),
+    channel,
+  };
+  try {
+    const { delivered } = await deps.deliverBrief({
+      conversationId: thread.conversation.id,
+      brief: parsed.data.brief,
+      qualification: parsed.data.qualification,
+      contact,
+    });
+    return {
+      reply: closing,
+      outcome: delivered ? "brief_submitted" : "brief_duplicate",
+      calls,
+    };
+  } catch {
+    console.error("[agent] brief delivery failed: brief_delivery_failed");
+    return {
+      reply: closing,
+      outcome: "answered",
+      calls,
+      failure: "brief_delivery_failed",
+    };
   }
 }

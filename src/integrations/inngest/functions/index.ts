@@ -1,5 +1,6 @@
 import { bookingTriageDigest } from "./booking-triage-digest";
 import { onInboxOutboundRequested } from "./inbox-outbound";
+import { onAgentBriefSubmitted } from "./on-agent-brief-submitted";
 import { onAgentMessageReceived } from "./on-agent-message-received";
 import { onBlogPostPublished } from "./on-blog-post-published";
 import { onBookingCancelled } from "./on-booking-cancelled";
@@ -35,5 +36,6 @@ export const functions = [
   onMetaWebhookStored,
   onInboxOutboundRequested,
   onAgentMessageReceived,
+  onAgentBriefSubmitted,
   opsSilenceAlert,
 ];

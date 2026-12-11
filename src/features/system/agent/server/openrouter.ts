@@ -13,10 +13,16 @@ import { env } from "@/env/server";
  */
 
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-export const DEFAULT_OPENROUTER_MODEL = "openrouter/free";
+/** Same free model the owner's personal Hermes uses. */
+export const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3.5-lightning:free";
+
+/** Only free models may run: an id ending in ":free" or the free router. */
+export function isFreeModel(model: string): boolean {
+  return model.endsWith(":free") || model === "openrouter/free";
+}
 export const OPENROUTER_TIMEOUT_MS = 20_000;
 const RETRY_DELAY_MS = 800;
-const MAX_TOKENS = 600;
+const MAX_TOKENS = 2000;
 
 export type ChatMessage = {
   role: "system" | "user" | "assistant";
@@ -64,6 +70,7 @@ const responseSchema = z.object({
     .array(
       z.object({
         message: z.object({ content: z.string().nullable().optional() }),
+        finish_reason: z.string().nullable().optional(),
       }),
     )
     .optional(),
@@ -102,6 +109,10 @@ async function requestOnce(
         response_format: { type: "json_object" },
         temperature: 0.4,
         max_tokens: MAX_TOKENS,
+        // Reasoning models (Nemotron included) spend the whole token budget
+        // thinking even at effort "low" and return empty content
+        // (finish "length"). A chat reply needs no reasoning: turn it off.
+        reasoning: { enabled: false },
       }),
       signal: controller.signal,
     });
@@ -135,7 +146,11 @@ export async function chatCompletion(
       "OPENROUTER_API_KEY is not set.",
     );
   }
-  const model = env.OPENROUTER_MODEL ?? DEFAULT_OPENROUTER_MODEL;
+  const configured = env.OPENROUTER_MODEL ?? DEFAULT_OPENROUTER_MODEL;
+  if (!isFreeModel(configured)) {
+    console.warn("[agent] OPENROUTER_MODEL is not a free model; using the default");
+  }
+  const model = isFreeModel(configured) ? configured : DEFAULT_OPENROUTER_MODEL;
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? OPENROUTER_TIMEOUT_MS;
 
@@ -177,6 +192,15 @@ export async function chatCompletion(
       ? parsed.data.choices?.[0]?.message.content?.trim()
       : undefined;
     if (!content) {
+      const finish = parsed.success
+        ? (parsed.data.choices?.[0]?.finish_reason ?? "none")
+        : "unparsed";
+      const routed = parsed.success ? (parsed.data.model ?? "unknown") : "unknown";
+      console.warn(
+        `[agent] openrouter empty content (model ${routed}, finish ${finish}, attempt ${attempt})`,
+      );
+      // Another free model may answer; retry once like a 5xx.
+      if (attempt === 1) continue;
       throw new OpenRouterError("empty", "OpenRouter returned no content.");
     }
     return {

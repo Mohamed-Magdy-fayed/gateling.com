@@ -107,3 +107,16 @@ export const inboxOutboundRequestedEvent = eventType(
 export const agentMessageReceivedEvent = eventType("agent/message.received", {
   schema: z.object({ conversationId: z.string() }),
 });
+
+/**
+ * The customer agent finished a project-discovery interview and stored the
+ * brief as a lead activity; the owner is emailed the brief and the internal
+ * verdict. Ids and the verdict only: the text lives in the activity.
+ */
+export const agentBriefSubmittedEvent = eventType("agent/brief.submitted", {
+  schema: z.object({
+    leadId: z.string(),
+    activityId: z.string(),
+    verdict: z.enum(["strong", "needs_work", "not_a_fit"]),
+  }),
+});

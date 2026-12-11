@@ -112,7 +112,7 @@ type LeadRef = { id: string };
  * lead gets its own prospect row rather than having that lead's kind flipped.
  * Existing leads are never edited: what the client typed goes on the timeline.
  */
-async function findOrCreateLead(
+export async function findOrCreateLead(
   tx: Executor,
   tail: string,
   input: { name: string; businessName: string; whatsappPhone: string },

@@ -11,7 +11,7 @@ ADR-0012 made gateling.com own the WhatsApp webhook and the AI/human switch, and
 The customer agent, for both site-chat visitors and WhatsApp customers, runs inside gateling.com (`src/features/system/agent/`) on OpenRouter free models (`OPENROUTER_MODEL`, default `openrouter/free`; `OPENROUTER_API_KEY`).
 
 - Junk never reaches the model: a pure filter (`screenMessage`) drops repeats and repeated greetings, answers a first greeting with a fixed welcome, and strikes gibberish and abuse. Three strikes mute the sender for 24 hours.
-- Spend is capped in Redis: a per-sender daily budget (default 20 model calls) and a global daily budget (default 900), both editable in system settings. Past the budget the sender gets a fixed "leave your details" reply.
+- Spend is capped in Redis: a per-sender daily budget (default 40 model calls) and a global daily budget (default 900), both editable in system settings. Past the budget the sender gets a fixed "leave your details" reply.
 - The model answers through a validated JSON contract (`reply` plus one `action`), not native tool calls, because free models differ in tool-call support. Booking actions call the in-process booking services; the phone and name come from the conversation record, never from model text.
 - Site chat is open to anonymous visitors: a signed httpOnly cookie (`JWT_SECRET_KEY`, HMAC) keys their thread by `visitorId`; the first message of a new anonymous thread needs a Turnstile token, and sends are burst-limited per visitor and per IP in Redis.
 - What stays from ADR-0012: the inbox tables, gateling.com owning `/api/webhooks/meta`, and the `owner` (`ai` / `human`) switch. `ai` now means the in-app agent; `human` stops it for that thread.
@@ -27,3 +27,6 @@ The customer agent, for both site-chat visitors and WhatsApp customers, runs ins
 - The daily budget is a hard ceiling (OpenRouter's free tier is about 1,000 requests a day), so a flood degrades to the fixed reply rather than to a bill.
 - Replies are produced by a background job (Inngest, debounced per conversation), so a web visitor sees a short "typing" state rather than an instant answer.
 - Hermes keeps one job on this number: the owner's own messages.
+
+## Addendum 2026-12-11: office-hours intake
+When a visitor brings a project idea, the agent runs a condensed, customer-friendly version of the "office-hours" skill from Garry Tan's gstack (MIT, (c) 2026 Garry Tan; paraphrased, credited in `prompt.ts`): one question at a time, gentle challenges to vague answers, a read-back ("Did I get that right?"), then a `brief` action. The brief (problem in the customer's words, current process, users, first version, success measure, constraints, open questions) is stored as a note on the lead timeline and emailed to the owner with an internal verdict (strong, needs_work, not_a_fit). The customer never sees the verdict and every customer gets the same polite close; prices and timelines stay off limits and budget is not asked. The default per-sender daily model-call limit rose from 20 to 40 because an interview needs more turns.

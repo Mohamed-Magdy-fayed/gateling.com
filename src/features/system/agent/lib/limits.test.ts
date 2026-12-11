@@ -103,12 +103,12 @@ describe("getAgentLimits", () => {
 
   test("uses the defaults when no rows exist", async () => {
     expect(await getAgentLimits(dbWith([]))).toEqual({
-      perSenderDaily: 20,
+      perSenderDaily: 40,
       globalDaily: 900,
       strikesBeforeMute: 3,
     });
     expect(DEFAULT_AGENT_LIMITS).toEqual({
-      perSenderDaily: 20,
+      perSenderDaily: 40,
       globalDaily: 900,
       strikesBeforeMute: 3,
     });

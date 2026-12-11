@@ -97,7 +97,7 @@ describe("system settings registry", () => {
 
   test("the customer-agent limits are editable amounts with the approved defaults", () => {
     const amounts = [
-      [SYSTEM_SETTING_CODE.AGENT_CALLS_PER_SENDER_DAILY, 20],
+      [SYSTEM_SETTING_CODE.AGENT_CALLS_PER_SENDER_DAILY, 40],
       [SYSTEM_SETTING_CODE.AGENT_CALLS_GLOBAL_DAILY, 900],
       [SYSTEM_SETTING_CODE.AGENT_STRIKES_BEFORE_MUTE, 3],
     ] as const;

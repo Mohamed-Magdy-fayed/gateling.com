@@ -7,6 +7,7 @@ const env = vi.hoisted(() => ({
 }));
 vi.mock("@/env/server", () => ({ env }));
 vi.mock("@/drizzle", () => ({ db: {} }));
+vi.mock("./brief-deps", () => ({ deliverBriefToOwner: vi.fn() }));
 vi.mock("@/features/system/bookings/server/bot-service", () => {
   class BookingBotError extends Error {
     constructor(
@@ -128,6 +129,9 @@ function harness(
     ),
     requestCustom: vi.fn<TurnDeps["requestCustom"]>(
       overrides.requestCustom ?? (async () => ({ received: true as const })),
+    ),
+    deliverBrief: vi.fn<TurnDeps["deliverBrief"]>(
+      overrides.deliverBrief ?? (async () => ({ delivered: true })),
     ),
   };
   const deps: TurnDeps = {
@@ -671,5 +675,137 @@ describe("buildSystemPrompt", () => {
     const web = buildSystemPrompt({ now: NOW, timezone: TZ, channel: "web" });
     expect(web).toContain("ask them to type their WhatsApp number");
     expect(prompt).toContain("never ask for it");
+  });
+});
+
+describe("the brief action (project discovery)", () => {
+  const brief = {
+    customer: { name: "Dina", business: "Smile Clinic", contact: "+20100" },
+    problem: "We lose about 10 bookings a week on WhatsApp.",
+    current_process: "Reception writes in a notebook.",
+    users: "Two receptionists and the doctor.",
+    first_version: "Online appointment booking.",
+    success_measure: "Fewer missed bookings.",
+    open_questions: ["Which branches?"],
+  };
+  const qualification = {
+    verdict: "not_a_fit",
+    reasons: ["No decision maker yet"],
+    missing_info: ["decision maker"],
+    confidence: "medium",
+  };
+  const action = { type: "brief", brief, qualification };
+  const closing = "Thank you Dina, the team will review and get back to you.";
+
+  test("sends the closing reply and hands the brief to delivery", async () => {
+    const h = harness(thread([msg("customer", "yes, that is right")]), [
+      json(closing, action),
+    ]);
+    const result = await run(h);
+
+    expect(result).toMatchObject({ reply: closing, outcome: "brief_submitted" });
+    expect(h.spies.deliverBrief).toHaveBeenCalledOnce();
+    const delivery = h.spies.deliverBrief.mock.calls[0][0];
+    expect(delivery.conversationId).toBe("conv-1");
+    expect(delivery.qualification.verdict).toBe("not_a_fit");
+    expect(delivery.brief.problem).toContain("10 bookings");
+    // The contact comes from the conversation, never from the model.
+    expect(delivery.contact).toEqual({
+      name: "Ahmed Ali",
+      business: "Smile Clinic",
+      phone: "+201123862218",
+      channel: "whatsapp",
+    });
+    expect(JSON.stringify(delivery)).not.toContain("+20100");
+  });
+
+  test("a web visitor's contact is the phone typed in the thread, or none", async () => {
+    const web = { channel: "web", waId: null, contactName: null } as const;
+    const typed = harness(
+      thread(
+        [msg("customer", "my number is 0100 123 4567", 3), msg("customer", "yes")],
+        web,
+      ),
+      [json(closing, action)],
+    );
+    await run(typed);
+    expect(typed.spies.deliverBrief.mock.calls[0][0].contact).toMatchObject({
+      name: "Dina",
+      phone: "0100 123 4567",
+      channel: "web",
+    });
+
+    const none = harness(thread([msg("customer", "yes")], web), [
+      json(closing, action),
+    ]);
+    await run(none);
+    expect(none.spies.deliverBrief.mock.calls[0][0].contact.phone).toBeNull();
+  });
+
+  test("the verdict never reaches the customer", async () => {
+    for (const leaky of [
+      "Thanks! Verdict: not_a_fit, we will not pursue it.",
+      "Thanks, this one needs work on our side.",
+      "",
+    ]) {
+      const h = harness(thread([msg("customer", "yes")]), [
+        json(leaky, action),
+      ]);
+      const result = await run(h);
+      expect(result.outcome).toBe("brief_submitted");
+      expect(result.reply).toContain("Gateling team will review");
+      expect(result.reply).not.toMatch(/not_a_fit|verdict|needs work/i);
+    }
+    const ok = await run(
+      harness(thread([msg("customer", "yes")]), [json(closing, action)]),
+    );
+    expect(ok.reply).not.toMatch(/not_a_fit|needs_work|verdict/i);
+  });
+
+  test("an invalid brief still sends the reply, stores nothing and logs a code", async () => {
+    const h = harness(thread([msg("customer", "yes")]), [
+      json(closing, {
+        type: "brief",
+        brief: { problem: "" },
+        qualification: { verdict: "great" },
+      }),
+    ]);
+    const result = await run(h);
+    expect(result).toMatchObject({
+      reply: closing,
+      outcome: "answered",
+      failure: "invalid_brief",
+    });
+    expect(h.spies.deliverBrief).not.toHaveBeenCalled();
+    expect(result.calls).toHaveLength(1);
+  });
+
+  test("a delivery failure does not fail the turn", async () => {
+    const h = harness(
+      thread([msg("customer", "yes")]),
+      [json(closing, action)],
+      {
+        deliverBrief: async () => {
+          throw new Error("db down");
+        },
+      },
+    );
+    expect(await run(h)).toMatchObject({
+      reply: closing,
+      outcome: "answered",
+      failure: "brief_delivery_failed",
+    });
+  });
+
+  test("a repeat brief the same day is reported as a duplicate", async () => {
+    const h = harness(
+      thread([msg("customer", "yes")]),
+      [json(closing, action)],
+      { deliverBrief: async () => ({ delivered: false }) },
+    );
+    expect(await run(h)).toMatchObject({
+      reply: closing,
+      outcome: "brief_duplicate",
+    });
   });
 });

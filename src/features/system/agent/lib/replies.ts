@@ -116,3 +116,9 @@ export function offerReply(
       : "Which one suits you? If you need another time, tell me and the team will confirm.";
   return [intro, ...lines, outro].join("\n");
 }
+
+/** The close after a project interview when the model's own closing is missing or unsafe. */
+export const BRIEF_CLOSING: Texts = {
+  en: "Thank you, that's really helpful. The Gateling team will review it and get back to you. If you'd like to talk it through, we also offer a free 30-minute call.",
+  ar: "شكراً ليك، الكلام ده مفيد جداً. فريق Gateling هيراجعه ويرد عليك. ولو حابب تتكلم معانا، عندنا مكالمة مجانية 30 دقيقة.",
+};
