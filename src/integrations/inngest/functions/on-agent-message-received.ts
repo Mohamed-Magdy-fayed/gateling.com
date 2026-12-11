@@ -17,6 +17,9 @@ export const onAgentMessageReceived = inngest.createFunction(
     id: "on-agent-message-received",
     triggers: [agentMessageReceivedEvent],
     debounce: { key: "event.data.conversationId", period: "10s" },
+    // One turn per conversation at a time: a burst that outlasts the
+    // debounce must not run two model turns that answer the same messages.
+    concurrency: { key: "event.data.conversationId", limit: 1 },
     retries: 1,
   },
   async ({ event, step }) => {

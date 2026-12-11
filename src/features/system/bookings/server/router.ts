@@ -1,17 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { addDays, addMinutes } from "date-fns";
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  gte,
-  ilike,
-  inArray,
-  lte,
-  or,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -47,6 +36,7 @@ import {
   isOpenSlot,
 } from "../lib/slots";
 import { lockBookingWrites } from "./booking-lock";
+import { listBookings } from "./booking-list";
 import { getBusyIntervals } from "./busy";
 import { bookingHostJoinLink } from "./meeting";
 
@@ -309,50 +299,9 @@ export const bookingsRouter = createTRPCRouter({
     .input(listBookingsInput)
     .query(async ({ ctx, input }) => {
       assertStaff(ctx.session.user.role);
-      const conditions: ReturnType<typeof eq>[] = [];
-      if (input.status && input.status !== "all")
-        conditions.push(eq(BookingsTable.status, input.status));
-      if (input.from)
-        conditions.push(gte(BookingsTable.startsAt, new Date(input.from)));
-      if (input.to)
-        conditions.push(lte(BookingsTable.startsAt, new Date(input.to)));
-
-      let where = conditions.length > 0 ? and(...conditions) : undefined;
-      if (input.globalFilter?.trim()) {
-        const like = `%${input.globalFilter.trim()}%`;
-        const textWhere = or(
-          ilike(BookingsTable.name, like),
-          ilike(BookingsTable.email, like),
-        );
-        where = where ? and(where, textWhere) : textWhere;
-      }
-
-      const [{ total }] = await ctx.db
-        .select({ total: count() })
-        .from(BookingsTable)
-        .where(where);
-      const pageCount = Math.max(1, Math.ceil(Number(total) / input.perPage));
-      const page = Math.min(input.page, pageCount);
-      const firstSort = input.sorting[0];
-      const orderBy =
-        firstSort?.id === "status"
-          ? [
-              firstSort.desc
-                ? desc(BookingsTable.status)
-                : asc(BookingsTable.status),
-            ]
-          : firstSort?.id === "startsAt" && !firstSort.desc
-            ? [asc(BookingsTable.startsAt)]
-            : [desc(BookingsTable.startsAt)];
-
-      const rows = await ctx.db
-        .select()
-        .from(BookingsTable)
-        .where(where)
-        .orderBy(...orderBy)
-        .limit(input.perPage)
-        .offset((page - 1) * input.perPage);
-      return { rows, pageCount, total: Number(total) };
+      // Website bookings plus the customer agent's (lead demo activities).
+      const settings = await getBookingSettings(ctx.db);
+      return listBookings(ctx.db, input, settings.timezone);
     }),
 
   confirm: protectedProcedure

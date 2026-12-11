@@ -5,25 +5,52 @@ const SEND_TIMEOUT_MS = 15_000;
 
 export type CloudSendResult =
   | { ok: true; messageId: string }
-  | { ok: false; error: string };
+  | {
+      ok: false;
+      error: string;
+      /** Meta's numeric error code when the Graph API gave one (e.g. 131047: outside the 24-hour window). */
+      code?: number;
+    };
+
+/** Meta's error for a free-form message to someone who has not written in the last 24 hours. */
+export const WHATSAPP_REENGAGEMENT_ERROR = 131047;
 
 export function isCloudApiConfigured(): boolean {
   return Boolean(env.WHATSAPP_ACCESS_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID);
 }
 
-function extractError(json: unknown, status: number): string {
+function extractError(
+  json: unknown,
+  status: number,
+): { error: string; code?: number } {
   if (
     typeof json === "object" &&
     json !== null &&
     "error" in json &&
     typeof json.error === "object" &&
-    json.error !== null &&
-    "message" in json.error &&
-    typeof json.error.message === "string"
+    json.error !== null
   ) {
-    return json.error.message;
+    const details = json.error;
+    const code =
+      "code" in details && typeof details.code === "number"
+        ? details.code
+        : undefined;
+    const message =
+      "message" in details && typeof details.message === "string"
+        ? details.message
+        : `HTTP ${status}`;
+    return code === undefined ? { error: message } : { error: message, code };
   }
-  return `HTTP ${status}`;
+  return { error: `HTTP ${status}` };
+}
+
+/** A failed send as one short line for logs and the inbox `error` column: `131047: Re-engagement message`. */
+export function describeSendFailure(
+  result: Extract<CloudSendResult, { ok: false }>,
+): string {
+  return result.code === undefined
+    ? result.error
+    : `${result.code}: ${result.error}`;
 }
 
 function extractMessageId(json: unknown): string | null {
@@ -74,7 +101,7 @@ export async function sendWhatsAppText(
       },
     );
     const json: unknown = await res.json().catch(() => null);
-    if (!res.ok) return { ok: false, error: extractError(json, res.status) };
+    if (!res.ok) return { ok: false, ...extractError(json, res.status) };
     const messageId = extractMessageId(json);
     return messageId
       ? { ok: true, messageId }

@@ -37,6 +37,8 @@ export type IngestedInbound = {
   conversationId: string;
   owner: "ai" | "human";
   messageInserted: boolean;
+  /** The stored row's id; null when the wamid was already stored (a Meta retry). */
+  messageId: string | null;
 };
 
 /** Store one customer WhatsApp message; idempotent on the wamid. */
@@ -66,22 +68,28 @@ export async function ingestInbound(
     }));
   if (!conversation) throw new Error("Could not resolve inbox conversation");
 
-  const [inserted] = await db
-    .insert(InboxMessagesTable)
-    .values({
-      conversationId: conversation.id,
-      direction: "inbound",
-      sender: "customer",
-      body: message.body,
-      delivery: "received",
-      waMessageId: message.waMessageId,
-      createdAt: message.sentAt,
-    })
-    .onConflictDoNothing({ target: InboxMessagesTable.waMessageId })
-    .returning({ id: InboxMessagesTable.id });
+  const leadId = conversation.leadId ?? (await findLeadIdByPhone(message.waId));
 
-  if (inserted) {
-    await db
+  // One transaction: if the conversation update fails, the message insert is
+  // rolled back too, so the retried step inserts (and routes) it again
+  // instead of seeing it as an already-stored Meta retry.
+  const inserted = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(InboxMessagesTable)
+      .values({
+        conversationId: conversation.id,
+        direction: "inbound",
+        sender: "customer",
+        body: message.body,
+        delivery: "received",
+        waMessageId: message.waMessageId,
+        createdAt: message.sentAt,
+      })
+      .onConflictDoNothing({ target: InboxMessagesTable.waMessageId })
+      .returning({ id: InboxMessagesTable.id });
+    if (!row) return null;
+
+    await tx
       .update(InboxConversationsTable)
       .set({
         lastMessagePreview: previewOf(message.body),
@@ -90,15 +98,17 @@ export async function ingestInbound(
         unreadCount: sql`${InboxConversationsTable.unreadCount} + 1`,
         status: "open",
         contactName: conversation.contactName ?? message.contactName,
-        leadId: conversation.leadId ?? (await findLeadIdByPhone(message.waId)),
+        leadId,
       })
       .where(eq(InboxConversationsTable.id, conversation.id));
-  }
+    return row;
+  });
 
   return {
     conversationId: conversation.id,
     owner: conversation.owner,
     messageInserted: Boolean(inserted),
+    messageId: inserted?.id ?? null,
   };
 }
 

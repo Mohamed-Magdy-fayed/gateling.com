@@ -102,9 +102,17 @@ export async function performAgentTurn(
   decision: Extract<AgentDecision, { action: "notice" | "turn" }>,
   deps: RespondDeps,
 ): Promise<AgentOutcome> {
+  // Re-read the owner right before answering: a teammate may have taken the
+  // chat over during the debounce or since the decide step. The reserved
+  // call stays spent; that is cheaper than a reply the teammate did not want.
+  const conversation = await deps.loadConversation(conversationId);
+  if (!conversation) return { replied: false, reason: "no_conversation" };
+  if (conversation.owner === "human") {
+    return { replied: false, reason: "human_owned" };
+  }
+
   if (decision.action === "notice") {
-    const conversation = await deps.loadConversation(conversationId);
-    const locale = detectLocale(conversation?.lastCustomerText ?? "");
+    const locale = detectLocale(conversation.lastCustomerText ?? "");
     await deps.storeReply(
       conversationId,
       pick(OVER_BUDGET, locale),

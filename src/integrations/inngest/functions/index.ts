@@ -8,6 +8,7 @@ import { onBookingConfirmed } from "./on-booking-confirmed";
 import { onBookingMeetingRequested } from "./on-booking-meeting-requested";
 import { onBookingRequested } from "./on-booking-requested";
 import { onCaseStudyPublished } from "./on-case-study-published";
+import { onLeadConsultationBooked } from "./on-lead-consultation-booked";
 import { onLeadCustomTimeRequested } from "./on-lead-custom-time-requested";
 import { onLeadDemoScheduled } from "./on-lead-demo-scheduled";
 import { onLeadStatusChanged } from "./on-lead-status-changed";
@@ -31,6 +32,7 @@ export const functions = [
   bookingTriageDigest,
   onLeadDemoScheduled,
   onLeadCustomTimeRequested,
+  onLeadConsultationBooked,
   onMeetingsWebhook,
   onBookingMeetingRequested,
   onMetaWebhookStored,

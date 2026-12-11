@@ -14,12 +14,21 @@ import {
   SYSTEM_SETTING_CODE,
 } from "@/features/system/settings/lib/system-settings-registry";
 import {
+  leadConsultationBookedEvent,
   leadCustomTimeRequestedEvent,
   leadDemoScheduledEvent,
 } from "@/integrations/inngest/client";
 import { sendEventSafely } from "@/integrations/inngest/send";
 import { phoneMatchTail } from "@/lib/phone";
 
+import {
+  AGENT_BOOKED_OUTCOME,
+  AGENT_CUSTOM_TIME_OUTCOME,
+  AGENT_LEAD_SOURCE,
+  type AgentBookingSource,
+  agentSourceLabel,
+  formatClientDetails,
+} from "../lib/agent-booking";
 import {
   isOfferedSlot,
   type OfferedDay,
@@ -106,7 +115,8 @@ type LeadRef = { id: string };
 
 /**
  * The prospect this phone belongs to, by the same last-ten-digits rule the
- * inbox uses, or a new one (source `whatsapp_bot`). It is a `prospect` row
+ * inbox uses, or a new one (`leadSource`: `whatsapp_bot` from WhatsApp,
+ * `site_agent` from the site chat; see `AGENT_LEAD_SOURCE`). It is a `prospect` row
  * because only prospects carry a pipeline and a demo room; the contact-form
  * `inbound` kind cannot hold either. A phone that only matches a contact-form
  * lead gets its own prospect row rather than having that lead's kind flipped.
@@ -117,6 +127,7 @@ export async function findOrCreateLead(
   tail: string,
   input: { name: string; businessName: string; whatsappPhone: string },
   actorId: string,
+  leadSource: string,
 ): Promise<{ lead: LeadRef; matchedLeadIds: string[] }> {
   const matches = await tx
     .select({
@@ -144,7 +155,7 @@ export async function findOrCreateLead(
       phone: input.whatsappPhone,
       whatsappPhone: input.whatsappPhone,
       whatsappStatus: "confirmed",
-      source: "whatsapp_bot",
+      source: leadSource,
       updatedBy: actorId,
     })
     .returning({ id: LeadsTable.id });
@@ -152,24 +163,6 @@ export async function findOrCreateLead(
     lead: { id: created.id },
     matchedLeadIds: [...matchedLeadIds, created.id],
   };
-}
-
-function clientDetails(
-  input: {
-    name: string;
-    businessName: string;
-    need: string;
-    whatsappPhone: string;
-  },
-  extra: string[],
-): string {
-  return [
-    ...extra,
-    `Name: ${input.name}`,
-    `Business: ${input.businessName}`,
-    `WhatsApp: ${input.whatsappPhone}`,
-    `Need: ${input.need}`,
-  ].join("\n");
 }
 
 export type BookedConsultation = {
@@ -183,12 +176,15 @@ export type BookedConsultation = {
  * right now (so it is free of bookings, blackouts and other demos), and the
  * phone must have no upcoming demo. It is recorded as the lead's
  * `demo_scheduled` activity, so the existing `lead/demo-scheduled` job opens
- * the Meetings room; the guest link arrives later on the lead page.
+ * the Meetings room; the guest link arrives later on the lead page. The
+ * outcome records the source (site chat or WhatsApp), which the Call Bookings
+ * page shows, and `lead/consultation-booked` alerts the owner.
  */
 export async function bookConsultation(
   db: Db,
   actorId: string,
   input: BookConsultationInput,
+  source: AgentBookingSource,
   now: Date = new Date(),
 ): Promise<BookedConsultation> {
   const tail = phoneMatchTail(input.whatsappPhone);
@@ -229,6 +225,7 @@ export async function bookConsultation(
       tail,
       input,
       actorId,
+      AGENT_LEAD_SOURCE[source],
     );
 
     const demos = await getScheduledDemos(tx, now, addDays(now, 3650));
@@ -249,9 +246,9 @@ export async function bookConsultation(
         leadId: lead.id,
         type: "demo_scheduled",
         channel: "whatsapp",
-        outcome: "Consultation booked by the WhatsApp booking bot",
-        notes: clientDetails(input, [
-          `Booked by the WhatsApp booking bot (${BOT_CONSULTATION_MINUTES} min).`,
+        outcome: AGENT_BOOKED_OUTCOME[source],
+        notes: formatClientDetails(input, [
+          `Booked by the AI agent in ${agentSourceLabel(source)} (${BOT_CONSULTATION_MINUTES} min).`,
           ...(input.locale ? [`Language: ${input.locale}`] : []),
         ]),
         nextActionAt: startsAt,
@@ -274,6 +271,15 @@ export async function bookConsultation(
     }),
     { leadId: booked.lead.id, activityId: booked.activityId },
   );
+  // The owner hears about every agent booking (email, and WhatsApp when it can).
+  await sendEventSafely(
+    leadConsultationBookedEvent.create({
+      leadId: booked.lead.id,
+      activityId: booked.activityId,
+      source,
+    }),
+    { leadId: booked.lead.id, activityId: booked.activityId },
+  );
 
   return {
     startsAt: toBusinessIso(startsAt, booked.timezone),
@@ -290,6 +296,7 @@ export async function requestCustomTime(
   db: Db,
   actorId: string,
   input: RequestCustomTimeInput,
+  source: AgentBookingSource,
 ): Promise<{ received: true }> {
   const tail = phoneMatchTail(input.whatsappPhone);
   if (!tail) {
@@ -304,16 +311,22 @@ export async function requestCustomTime(
 
   const saved = await db.transaction(async (tx) => {
     await lockBookingWrites(tx);
-    const { lead } = await findOrCreateLead(tx, tail, input, actorId);
+    const { lead } = await findOrCreateLead(
+      tx,
+      tail,
+      input,
+      actorId,
+      AGENT_LEAD_SOURCE[source],
+    );
     const { activityId } = await logActivityInTx(
       tx,
       {
         leadId: lead.id,
         type: "note",
         channel: "whatsapp",
-        outcome: "Asked for a custom consultation time (WhatsApp booking bot)",
-        notes: clientDetails(input, [
-          "Asked for a custom consultation time through the WhatsApp booking bot. Nothing was booked.",
+        outcome: AGENT_CUSTOM_TIME_OUTCOME[source],
+        notes: formatClientDetails(input, [
+          `Asked for a custom consultation time through the AI agent in ${agentSourceLabel(source)}. Nothing was booked.`,
           `Preferred times: ${input.preferredTimes.join(" | ")}`,
         ]),
       },
@@ -322,6 +335,9 @@ export async function requestCustomTime(
     return { leadId: lead.id, activityId };
   });
 
-  await sendEventSafely(leadCustomTimeRequestedEvent.create(saved), saved);
+  await sendEventSafely(
+    leadCustomTimeRequestedEvent.create({ ...saved, source }),
+    saved,
+  );
   return { received: true };
 }

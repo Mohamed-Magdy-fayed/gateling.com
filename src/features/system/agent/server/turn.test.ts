@@ -462,7 +462,7 @@ describe("list_slots", () => {
 describe("book", () => {
   const bookAction = { type: "book", startsAt: "2026-12-14T19:30:00" };
 
-  test("books with the phone and name from the conversation, never from model text", async () => {
+  test("books with the conversation's phone (never the model's) and its name over the model's", async () => {
     const h = harness(
       thread([
         msg("customer", "I run a cafe and need a booking system", 5),
@@ -486,6 +486,8 @@ describe("book", () => {
 
     expect(h.spies.book).toHaveBeenCalledTimes(1);
     const input = h.spies.book.mock.calls[0][0];
+    // A WhatsApp thread books with the WhatsApp source.
+    expect(h.spies.book.mock.calls[0][1]).toBe("whatsapp");
     expect(input).toMatchObject({
       name: "Ahmed Ali",
       whatsappPhone: "+201123862218",
@@ -551,6 +553,48 @@ describe("book", () => {
       name: "Website visitor",
       whatsappPhone: "0112 386 2218",
     });
+  });
+
+  test("a web visitor's name from the chat is used when the conversation has none", async () => {
+    const h = harness(
+      thread([msg("customer", "My name is Sara Ahmed, 0112 386 2218")], {
+        channel: "web",
+        waId: null,
+        contactName: null,
+      }),
+      [json("", { ...bookAction, name: "  Sara   Ahmed " })],
+    );
+    await run(h);
+    expect(h.spies.book.mock.calls[0][0].name).toBe("Sara Ahmed");
+  });
+
+  test("an Arabic name is accepted", async () => {
+    const h = harness(
+      thread([msg("customer", "اسمي سارة أحمد 01123862218")], {
+        channel: "web",
+        waId: null,
+        contactName: null,
+      }),
+      [json("", { ...bookAction, name: "سارة أحمد" })],
+    );
+    await run(h);
+    expect(h.spies.book.mock.calls[0][0].name).toBe("سارة أحمد");
+  });
+
+  test("an invalid or overlong name is dropped without failing the answer", async () => {
+    for (const name of ["+201000000000", "x".repeat(81), "<script>", 42]) {
+      const h = harness(
+        thread([msg("customer", "first slot, 0112 386 2218")], {
+          channel: "web",
+          waId: null,
+          contactName: null,
+        }),
+        [json("", { ...bookAction, name })],
+      );
+      const result = await run(h);
+      expect(result.calls).toHaveLength(1);
+      expect(h.spies.book.mock.calls[0][0].name).toBe("Website visitor");
+    }
   });
 
   test("a slot taken meanwhile gets an apology and a fresh offer", async () => {
@@ -625,6 +669,7 @@ describe("custom_time", () => {
 
     expect(h.spies.requestCustom).toHaveBeenCalledTimes(1);
     const input = h.spies.requestCustom.mock.calls[0][0];
+    expect(h.spies.requestCustom.mock.calls[0][1]).toBe("whatsapp");
     expect(input).toMatchObject({
       name: "Ahmed Ali",
       whatsappPhone: "+201123862218",
@@ -635,6 +680,20 @@ describe("custom_time", () => {
     });
     expect(result.outcome).toBe("custom_time_requested");
     expect(result.reply).toContain("passed your preferred times to the team");
+  });
+
+  test("a web visitor's stated name is used for the request", async () => {
+    const h = harness(
+      thread([msg("customer", "I'm Omar, Fridays please, 0112 386 2218")], {
+        channel: "web",
+        waId: null,
+        contactName: null,
+      }),
+      [json("", { type: "custom_time", note: "Fridays", name: "Omar" })],
+    );
+    await run(h);
+    expect(h.spies.requestCustom.mock.calls[0][0].name).toBe("Omar");
+    expect(h.spies.requestCustom.mock.calls[0][1]).toBe("ai_chat");
   });
 
   test("a rate-limited request is a friendly reply", async () => {

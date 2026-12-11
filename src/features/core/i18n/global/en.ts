@@ -463,6 +463,13 @@ export default {
     status: "Status",
     note: "Note",
     createdAt: "Booked on",
+    source: "Source",
+    sourceValues: {
+      form: "Website",
+      ai_chat: "AI chat",
+      whatsapp: "WhatsApp",
+    },
+    openLead: "Open lead",
     statusValues: {
       requested: "Requested",
       confirmed: "Confirmed",
@@ -713,6 +720,9 @@ export default {
     settingName00025: "Agent Junk Strikes Before Mute",
     settingDesc00025:
       "How many junk messages (gibberish or abuse) a sender may send before the agent ignores them for 24 hours.",
+    settingName00026: "AI Agent Answers WhatsApp",
+    settingDesc00026:
+      "When active, the AI agent answers customers who message the business WhatsApp number. When inactive, their messages are forwarded to Hermes instead. Your own number always goes to Hermes.",
     settingsSecretSet: "Set (hidden)",
     settingsSecretNotSet: "Not set",
     settingsSecretPlaceholder: "Paste a new value to replace the stored one",
@@ -880,7 +890,7 @@ export default {
     searchWorkHint: "Search title or client…",
     searchBlogHint: "Search title or excerpt…",
     searchLeadsHint: "Search name, email, or company…",
-    searchBookingsHint: "Search name or email…",
+    searchBookingsHint: "Search name, email or phone…",
     searchSubscribersHint: "Search email…",
     searchServicesHint: "Search service title…",
     searchTestimonialsHint: "Search client name or company…",

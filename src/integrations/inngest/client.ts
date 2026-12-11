@@ -65,7 +65,30 @@ export const leadDemoScheduledEvent = eventType("lead/demo-scheduled", {
  */
 export const leadCustomTimeRequestedEvent = eventType(
   "lead/custom-time-requested",
-  { schema: z.object({ leadId: z.string(), activityId: z.string() }) },
+  {
+    schema: z.object({
+      leadId: z.string(),
+      activityId: z.string(),
+      /** Absent on events sent before the source was recorded. */
+      source: z.enum(["ai_chat", "whatsapp"]).optional(),
+    }),
+  },
+);
+
+/**
+ * The customer agent booked a consultation (a `demo_scheduled` activity);
+ * the owner is emailed and, when possible, messaged on WhatsApp. Ids and the
+ * source only: the client's details live in the activity.
+ */
+export const leadConsultationBookedEvent = eventType(
+  "lead/consultation-booked",
+  {
+    schema: z.object({
+      leadId: z.string(),
+      activityId: z.string(),
+      source: z.enum(["ai_chat", "whatsapp"]),
+    }),
+  },
 );
 
 /** A verified delivery from Gateling Meetings; `id` doubles as the Inngest event id for dedupe. */

@@ -450,6 +450,13 @@ export default {
     status: "الحالة",
     note: "ملاحظة",
     createdAt: "تاريخ الحجز",
+    source: "المصدر",
+    sourceValues: {
+      form: "الموقع",
+      ai_chat: "محادثة الذكاء الاصطناعي",
+      whatsapp: "واتساب",
+    },
+    openLead: "فتح العميل المحتمل",
     statusValues: {
       requested: "مطلوب",
       confirmed: "مؤكد",
@@ -696,6 +703,9 @@ export default {
     settingName00025: "مخالفات الرسائل المزعجة قبل الكتم",
     settingDesc00025:
       "عدد الرسائل المزعجة (كلام غير مفهوم أو إساءة) المسموح به قبل أن يتجاهل الوكيل المرسل لمدة 24 ساعة.",
+    settingName00026: "الوكيل الذكي يرد على واتساب",
+    settingDesc00026:
+      "عند التفعيل، يرد الوكيل الذكي على العملاء الذين يراسلون رقم واتساب الخاص بالعمل. عند الإيقاف، تُحوَّل رسائلهم إلى Hermes بدلًا من ذلك. رقمك الشخصي يذهب دائمًا إلى Hermes.",
     settingsSecretSet: "محفوظ (مخفي)",
     settingsSecretNotSet: "غير محدد",
     settingsSecretPlaceholder: "الصق قيمة جديدة لاستبدال القيمة المحفوظة",
@@ -863,7 +873,7 @@ export default {
     searchWorkHint: "بحث بالعنوان أو اسم العميل…",
     searchBlogHint: "بحث بالعنوان أو المقتطف…",
     searchLeadsHint: "بحث بالاسم أو البريد أو الشركة…",
-    searchBookingsHint: "بحث بالاسم أو البريد…",
+    searchBookingsHint: "بحث بالاسم أو البريد أو الهاتف…",
     searchSubscribersHint: "بحث بالبريد الإلكتروني…",
     searchServicesHint: "بحث بعنوان الخدمة…",
     searchTestimonialsHint: "بحث باسم العميل أو الشركة…",

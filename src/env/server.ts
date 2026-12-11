@@ -52,13 +52,26 @@ export const env = createEnv({
     WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
     WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).optional(),
 
-    // Hermes (the owner's personal agent). The inbox forwards signed Meta
-    // deliveries here while a conversation's owner is `ai` (to be narrowed
-    // to the owner's own number, ADR-0013). The token guards
-    // `/api/inbox/ai-outbound`, where Hermes reports its WhatsApp replies; the
-    // site chat no longer calls Hermes.
+    // Hermes (the owner's personal agent). WhatsApp messages from the owner's
+    // own number (OWNER_WHATSAPP_NUMBER) are forwarded here, re-signed, and
+    // never reach the customer agent (ADR-0013); with the agent switched off
+    // for WhatsApp (setting 00026), every AI-owned delivery is forwarded as
+    // before. The token guards `/api/inbox/ai-outbound`, where Hermes reports
+    // its WhatsApp replies; the site chat no longer calls Hermes.
     HERMES_WEBHOOK_URL: z.url().optional(),
     HERMES_WEB_CHAT_TOKEN: z.string().min(1).optional(),
+    // The owner's own WhatsApp number (international, e.g. 201xxxxxxxxx).
+    // Routes their messages to Hermes and receives booking alerts. Unset, no
+    // sender is treated as the owner, no WhatsApp alert is sent, and the
+    // customer agent stays off on WhatsApp (everything goes to Hermes).
+    // A local number ("01xxxxxxxxx") is refused: it never matches a wa_id.
+    OWNER_WHATSAPP_NUMBER: z
+      .string()
+      .regex(
+        /^(\+|00)?[1-9][\d\s-]{9,19}$/,
+        "International format, e.g. 201xxxxxxxxx or +20 1xx xxx xxxx.",
+      )
+      .optional(),
 
     // The in-app customer agent (features/system/agent, ADR-0013). Unset, it
     // answers with its fixed fallback reply. The model defaults to

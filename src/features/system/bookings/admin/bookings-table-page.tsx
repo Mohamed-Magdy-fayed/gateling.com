@@ -29,7 +29,7 @@ import {
 } from "@/features/core/data-table";
 import { useTranslation } from "@/features/core/i18n/client";
 import { useTRPC } from "@/integrations/trpc/client";
-import type { Booking } from "@/integrations/trpc/routers/bookings";
+import type { BookingListRow } from "@/integrations/trpc/routers/bookings";
 
 import {
   BlackoutsCard,
@@ -38,7 +38,10 @@ import {
   buildBookingColumns,
 } from "./components";
 
-type RowAction = { row: Booking; variant: BookingRowActionVariant } | null;
+type RowAction = {
+  row: BookingListRow;
+  variant: BookingRowActionVariant;
+} | null;
 type StatusFilter = (typeof bookingStatusValues)[number] | "all";
 
 export function BookingsTablePage() {

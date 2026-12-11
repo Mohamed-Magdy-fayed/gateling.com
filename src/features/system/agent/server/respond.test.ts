@@ -201,6 +201,32 @@ describe("performAgentTurn", () => {
     expect(outcome).toMatchObject({ replied: true, kind: "notice" });
   });
 
+  test("a takeover after the decision stops the model call and the reply", async () => {
+    const deps = setup({ ...web, owner: "human" });
+    for (const action of ["turn", "notice"] as const) {
+      const outcome = await performAgentTurn(
+        "conv-1",
+        { action, senderId: "visitor-1", channel: "web" },
+        deps,
+      );
+      expect(outcome).toEqual({ replied: false, reason: "human_owned" });
+    }
+    expect(deps.runTurn).not.toHaveBeenCalled();
+    expect(deps.chargeExtra).not.toHaveBeenCalled();
+    expect(deps.storeReply).not.toHaveBeenCalled();
+  });
+
+  test("a conversation deleted after the decision is skipped", async () => {
+    const deps = setup(null);
+    const outcome = await performAgentTurn(
+      "conv-1",
+      { action: "turn", senderId: "visitor-1", channel: "web" },
+      deps,
+    );
+    expect(outcome).toEqual({ replied: false, reason: "no_conversation" });
+    expect(deps.runTurn).not.toHaveBeenCalled();
+  });
+
   test("the English notice is used for English text", async () => {
     const deps = setup(web);
     await performAgentTurn(

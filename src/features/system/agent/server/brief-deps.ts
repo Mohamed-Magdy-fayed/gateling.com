@@ -8,6 +8,11 @@ import {
   LeadsTable,
   UsersTable,
 } from "@/drizzle/schema";
+import {
+  AGENT_ACTOR_ID,
+  AGENT_LEAD_SOURCE,
+  agentSourceOfChannel,
+} from "@/features/system/bookings/lib/agent-booking";
 import { lockBookingWrites } from "@/features/system/bookings/server/booking-lock";
 import { findOrCreateLead } from "@/features/system/bookings/server/bot-service";
 import { logActivityInTx } from "@/features/system/sales/server/service";
@@ -23,7 +28,6 @@ import {
 } from "../lib/brief";
 import { cairoDayKey, secondsUntilCairoMidnight } from "../lib/limits";
 
-const AGENT_ACTOR_ID = "system:site-agent";
 const GRACE_SECONDS = 60 * 60;
 
 const claimKey = (conversationId: string, now: Date) =>
@@ -100,6 +104,7 @@ async function record(
           whatsappPhone: contact.phone,
         },
         AGENT_ACTOR_ID,
+        AGENT_LEAD_SOURCE[agentSourceOfChannel(contact.channel)],
       );
       leadId = found.lead.id;
     }

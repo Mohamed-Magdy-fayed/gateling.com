@@ -48,6 +48,7 @@ export const SYSTEM_SETTING_CODE = {
   AGENT_CALLS_PER_SENDER_DAILY: "00023",
   AGENT_CALLS_GLOBAL_DAILY: "00024",
   AGENT_STRIKES_BEFORE_MUTE: "00025",
+  AGENT_WHATSAPP_ENABLED: "00026",
 } as const;
 
 export type SystemSettingCode =
@@ -79,6 +80,7 @@ export const SYSTEM_SETTING_CODES: SystemSettingCode[] = [
   SYSTEM_SETTING_CODE.AGENT_CALLS_PER_SENDER_DAILY,
   SYSTEM_SETTING_CODE.AGENT_CALLS_GLOBAL_DAILY,
   SYSTEM_SETTING_CODE.AGENT_STRIKES_BEFORE_MUTE,
+  SYSTEM_SETTING_CODE.AGENT_WHATSAPP_ENABLED,
 ];
 
 export type SystemSettingDefinition = {
@@ -109,7 +111,8 @@ export type SystemSettingDefinition = {
     | "settingName00022"
     | "settingName00023"
     | "settingName00024"
-    | "settingName00025";
+    | "settingName00025"
+    | "settingName00026";
   descriptionKey:
     | "settingDesc00001"
     | "settingDesc00002"
@@ -135,7 +138,8 @@ export type SystemSettingDefinition = {
     | "settingDesc00022"
     | "settingDesc00023"
     | "settingDesc00024"
-    | "settingDesc00025";
+    | "settingDesc00025"
+    | "settingDesc00026";
   descriptionEn: string;
   /**
    * A credential for another system (API token, webhook secret). Never
@@ -457,6 +461,21 @@ export const SYSTEM_SETTINGS: SystemSettingDefinition[] = [
       "How many junk messages (gibberish or abuse) a sender may send before the agent ignores them for 24 hours.",
     editable: { amount: true },
     seed: { isActive: true, amount: DEFAULT_AGENT_STRIKES_BEFORE_MUTE },
+  },
+  // The switch for the customer agent on WhatsApp (ADR-0013). Active (and
+  // when the row is missing): customers on the business number are answered
+  // by the in-app agent and only the owner's own number goes to Hermes.
+  // Inactive: every AI-owned WhatsApp delivery is forwarded to Hermes as
+  // before increment 4.
+  {
+    code: SYSTEM_SETTING_CODE.AGENT_WHATSAPP_ENABLED,
+    label: "policy",
+    nameKey: "settingName00026",
+    descriptionKey: "settingDesc00026",
+    descriptionEn:
+      "When active, the AI agent answers customers who message the business WhatsApp number. When inactive, their messages are forwarded to Hermes instead. Your own number always goes to Hermes.",
+    editable: { isActive: true },
+    seed: { isActive: true },
   },
 ];
 

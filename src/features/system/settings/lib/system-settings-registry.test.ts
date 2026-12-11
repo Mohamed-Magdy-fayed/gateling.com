@@ -108,4 +108,14 @@ describe("system settings registry", () => {
       expect(def?.isSecret).toBeUndefined();
     }
   });
+
+  test("the agent-on-WhatsApp switch is an on/off toggle, on by default", () => {
+    const def = getSystemSettingDefinition(
+      SYSTEM_SETTING_CODE.AGENT_WHATSAPP_ENABLED,
+    );
+    expect(def?.code).toBe("00026");
+    expect(def?.editable).toEqual({ isActive: true });
+    expect(def?.seed).toEqual({ isActive: true });
+    expect(def?.isSecret).toBeUndefined();
+  });
 });

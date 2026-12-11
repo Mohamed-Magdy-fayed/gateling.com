@@ -7,7 +7,7 @@ import {
   DataTableColumnHeader,
 } from "@/features/core/data-table";
 import type { useTranslation } from "@/features/core/i18n/client";
-import type { Booking } from "@/integrations/trpc/routers/bookings";
+import type { BookingListRow } from "@/integrations/trpc/routers/bookings";
 import { withLatinDigits } from "@/lib/intl-locale";
 
 import {
@@ -32,7 +32,7 @@ export function buildBookingColumns(opts: {
   t: Translate;
   locale: string;
   setRowAction: SetBookingRowAction;
-}): ColumnDef<Booking>[] {
+}): ColumnDef<BookingListRow>[] {
   const { t, locale, setRowAction } = opts;
   const dateTimeFmt = new Intl.DateTimeFormat(
     withLatinDigits(locale === "ar" ? "ar" : "en"),
@@ -68,6 +68,22 @@ export function buildBookingColumns(opts: {
         <DataTableColumnHeader column={column} title={t("bookings.email")} />
       ),
       meta: { label: t("bookings.email"), filterVariant: "text" },
+      cell: ({ row }) => row.original.email ?? "—",
+    },
+    {
+      accessorKey: "source",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t("bookings.source")} />
+      ),
+      meta: { label: t("bookings.source") },
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Badge
+          variant={row.original.source === "form" ? "outline" : "secondary"}
+        >
+          {t(`bookings.sourceValues.${row.original.source}`)}
+        </Badge>
+      ),
     },
     {
       accessorKey: "phone",

@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/drizzle", () => ({ db: {} }));
-vi.mock("@/integrations/email", () => ({ sendMail: vi.fn() }));
+vi.mock("@/integrations/email", () => ({
+  sendMail: vi.fn(),
+  trySendMail: vi.fn(),
+}));
 vi.mock("@/env/server", () => ({ env: {} }));
 
 import { functions } from "./index";
@@ -24,5 +27,17 @@ describe("registered Inngest functions", () => {
   // a foreign user id in this app's database if it didn't.
   it("does not subscribe to user/registered, which only sibling apps send", () => {
     expect(triggerEvents()).not.toContain("user/registered");
+  });
+});
+
+describe("on-agent-message-received", () => {
+  it("runs one turn per conversation at a time", () => {
+    const fn = functions.find(
+      (candidate) => candidate.opts.id === "on-agent-message-received",
+    );
+    expect(fn?.opts.concurrency).toEqual({
+      key: "event.data.conversationId",
+      limit: 1,
+    });
   });
 });

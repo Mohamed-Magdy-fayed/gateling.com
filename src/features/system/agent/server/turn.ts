@@ -9,6 +9,11 @@ import {
   InboxConversationsTable,
   InboxMessagesTable,
 } from "@/drizzle/schema";
+import {
+  AGENT_ACTOR_ID,
+  type AgentBookingSource,
+  agentSourceOfChannel,
+} from "@/features/system/bookings/lib/agent-booking";
 import { BOT_MAX_DAYS } from "@/features/system/bookings/lib/bot-slots";
 import { getBookingSettings } from "@/features/system/bookings/lib/settings";
 import type {
@@ -75,7 +80,6 @@ import { buildSystemPrompt } from "./prompt";
  *   call a phrased offer would cost, which matters on a 1,000-a-day budget.
  */
 
-export const AGENT_ACTOR_ID = "system:site-agent";
 const HISTORY_LIMIT = 30;
 const MAX_MESSAGE_CHARS = 1000;
 const MAX_OFFERED_SLOTS = 4;
@@ -86,6 +90,25 @@ const optionalDate = z.preprocess(
   z.iso.date().optional(),
 );
 
+/**
+ * A name the customer gave in the chat ("My name is …"), as the model passed
+ * it: letters (any script), spaces, apostrophes, dots and hyphens, at most 80
+ * characters. Anything else becomes undefined rather than failing the whole
+ * answer, so a bad name never costs a repair call or a booking.
+ */
+export const customerNameSchema = z
+  .string()
+  .transform((value) => value.replace(/\s+/g, " ").trim())
+  .pipe(
+    z
+      .string()
+      .min(1)
+      .max(80)
+      .regex(/^[\p{L}\p{M}][\p{L}\p{M}' .-]*$/u),
+  )
+  .optional()
+  .catch(undefined);
+
 export const agentActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("none") }),
   z.object({ type: z.literal("no_reply") }),
@@ -93,10 +116,12 @@ export const agentActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("book"),
     startsAt: z.string().trim().min(10).max(40),
+    name: customerNameSchema,
   }),
   z.object({
     type: z.literal("custom_time"),
     note: z.string().trim().min(1).max(500),
+    name: customerNameSchema,
   }),
   // The brief is only checked loosely here, so a bad brief cannot fail the
   // whole answer; `briefActionSchema` validates it strictly in the turn.
@@ -174,8 +199,14 @@ export type TurnDeps = {
   chat: (messages: ChatMessage[]) => Promise<ChatCompletion>;
   getTimezone: () => Promise<string>;
   listSlots: (days: number) => Promise<ListedSlots>;
-  book: (input: BookConsultationInput) => Promise<BookedConsultation>;
-  requestCustom: (input: RequestCustomTimeInput) => Promise<{ received: true }>;
+  book: (
+    input: BookConsultationInput,
+    source: AgentBookingSource,
+  ) => Promise<BookedConsultation>;
+  requestCustom: (
+    input: RequestCustomTimeInput,
+    source: AgentBookingSource,
+  ) => Promise<{ received: true }>;
   /** Stores the brief for the owner and emails them; once per conversation per day. */
   deliverBrief: (delivery: BriefDelivery) => Promise<BriefDeliveryResult>;
   now: () => Date;
@@ -214,8 +245,9 @@ const defaultDeps: TurnDeps = {
   getTimezone: async () =>
     (await getBookingSettings(db)).timezone || DEFAULT_BUSINESS_TIMEZONE,
   listSlots: (days) => listAvailableSlots(db, { days }),
-  book: (input) => bookConsultation(db, AGENT_ACTOR_ID, input),
-  requestCustom: (input) => requestCustomTime(db, AGENT_ACTOR_ID, input),
+  book: (input, source) => bookConsultation(db, AGENT_ACTOR_ID, input, source),
+  requestCustom: (input, source) =>
+    requestCustomTime(db, AGENT_ACTOR_ID, input, source),
   deliverBrief: deliverBriefToOwner,
   now: () => new Date(),
 };
@@ -545,8 +577,11 @@ export async function runAgentTurn(
   if (!phone) {
     return { reply: pick(NEEDS_PHONE, locale), outcome: "needs_phone", calls };
   }
+  // The conversation's own contact name wins (WhatsApp profile, signed-in
+  // user); the name the customer typed in the chat is only a fallback.
   const name =
     oneLine(thread.conversation.contactName ?? "", 255) ||
+    action.name ||
     (thread.conversation.channel === "whatsapp"
       ? "WhatsApp customer"
       : "Website visitor");
@@ -563,13 +598,17 @@ export async function runAgentTurn(
     businessName: "Not provided",
     need,
   };
+  const source = agentSourceOfChannel(thread.conversation.channel);
 
   if (action.type === "custom_time") {
     const preferred = [action.note, last.body]
       .map((text) => oneLine(text, 200))
       .filter((text, index, all) => text && all.indexOf(text) === index);
     try {
-      await deps.requestCustom({ ...contact, preferredTimes: preferred });
+      await deps.requestCustom(
+        { ...contact, preferredTimes: preferred },
+        source,
+      );
       return {
         reply: pick(CUSTOM_TIME_RECEIVED, locale),
         outcome: "custom_time_requested",
@@ -590,11 +629,14 @@ export async function runAgentTurn(
         calls,
       };
     }
-    const booked = await deps.book({
-      ...contact,
-      startsAt: startsAt.toISOString(),
-      locale,
-    });
+    const booked = await deps.book(
+      {
+        ...contact,
+        startsAt: startsAt.toISOString(),
+        locale,
+      },
+      source,
+    );
     const when = new Date(booked.startsAt);
     return {
       reply: bookedReply(

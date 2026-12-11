@@ -15,12 +15,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useTranslation } from "@/features/core/i18n/client";
 import { useTRPC } from "@/integrations/trpc/client";
-import type { Booking } from "@/integrations/trpc/routers/bookings";
+import type { BookingListRow } from "@/integrations/trpc/routers/bookings";
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  booking: Booking | null;
+  booking: BookingListRow | null;
   onCancelled: () => void;
 };
 

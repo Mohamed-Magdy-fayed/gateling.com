@@ -3,12 +3,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircleIcon,
+  ExternalLinkIcon,
   MoreHorizontalIcon,
   UserXIcon,
   VideoIcon,
   VideoOffIcon,
   XCircleIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -21,15 +23,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/features/core/i18n/client";
 import { useTRPC } from "@/integrations/trpc/client";
-import type { Booking } from "@/integrations/trpc/routers/bookings";
+import type { BookingListRow } from "@/integrations/trpc/routers/bookings";
 
 export type BookingRowActionVariant = "cancel";
 
 export type SetBookingRowAction = (
-  next: { row: Booking; variant: BookingRowActionVariant } | null,
+  next: { row: BookingListRow; variant: BookingRowActionVariant } | null,
 ) => void;
 
-type Props = { row: Booking; setRowAction: SetBookingRowAction };
+type Props = { row: BookingListRow; setRowAction: SetBookingRowAction };
 
 export function BookingRowActions({ row, setRowAction }: Props) {
   const { t } = useTranslation();
@@ -86,6 +88,39 @@ export function BookingRowActions({ row, setRowAction }: Props) {
         }),
     }),
   );
+
+  // The agent's bookings live on the lead (its demo activity holds the slot
+  // and the room), so they are managed there, not with the booking actions.
+  if (row.source !== "form") {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="size-8"
+              aria-label={t("common.openMenu")}
+            >
+              <MoreHorizontalIcon className="size-3.5" />
+            </Button>
+          }
+        />
+        <DropdownMenuContent align="end" className="w-52">
+          {row.leadId && (
+            <DropdownMenuItem
+              render={
+                <Link href={`/sales/leads/${encodeURIComponent(row.leadId)}`} />
+              }
+            >
+              <ExternalLinkIcon className="size-3.5" />
+              {t("bookings.openLead")}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
 
   const isPast = row.startsAt.getTime() < Date.now();
   const isActive = row.status === "requested" || row.status === "confirmed";
