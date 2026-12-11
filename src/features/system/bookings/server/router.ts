@@ -42,12 +42,15 @@ import {
 
 import { type BookingSettings, getBookingSettings } from "../lib/settings";
 import {
-  type BusyInterval,
   computeAvailability,
   hasBusyOverlap,
   isOpenSlot,
 } from "../lib/slots";
+import { lockBookingWrites } from "./booking-lock";
+import { getBusyIntervals } from "./busy";
 import { bookingHostJoinLink } from "./meeting";
+
+import type { Executor } from "@/features/system/sales/server/recompute";
 
 const MAX_CUSTOM_REQUEST_DAYS_AHEAD = 365;
 
@@ -58,43 +61,8 @@ function assertStaff(role: string) {
     throw new TRPCError({ code: "FORBIDDEN" });
 }
 
-type Db = typeof import("@/drizzle").db;
-
-async function getBusyIntervals(
-  db: Db,
-  settings: BookingSettings,
-  now: Date,
-): Promise<BusyInterval[]> {
-  const horizonEnd = addDays(now, settings.maxDaysAhead + 1);
-  const [bookings, blackouts] = await Promise.all([
-    db
-      .select({
-        startsAt: BookingsTable.startsAt,
-        endsAt: BookingsTable.endsAt,
-      })
-      .from(BookingsTable)
-      .where(
-        and(
-          eq(BookingsTable.status, "confirmed"),
-          gte(BookingsTable.endsAt, now),
-          lte(BookingsTable.startsAt, horizonEnd),
-        ),
-      ),
-    db
-      .select({
-        startsAt: BookingBlackoutsTable.startsAt,
-        endsAt: BookingBlackoutsTable.endsAt,
-      })
-      .from(BookingBlackoutsTable)
-      .where(
-        and(
-          gte(BookingBlackoutsTable.endsAt, now),
-          lte(BookingBlackoutsTable.startsAt, horizonEnd),
-        ),
-      ),
-  ]);
-  return [...bookings, ...blackouts];
-}
+/** The database or an open transaction. */
+type Db = Executor;
 
 async function assertBookableSlot(
   db: Db,
@@ -166,30 +134,36 @@ export const bookingsRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const settings = await getBookingSettings(ctx.db);
-      await assertBookableSlot(ctx.db, input.startsAt, settings);
-      await assertActiveBookingsBelowCap(ctx.db, ctx.session.user.id);
+      // Same lock as the booking agent's writes, so a website booking and an
+      // agent booking of one instant cannot both pass the open-slot check.
+      const booking = await ctx.db.transaction(async (tx) => {
+        await lockBookingWrites(tx);
+        const settings = await getBookingSettings(tx);
+        await assertBookableSlot(tx, input.startsAt, settings);
+        await assertActiveBookingsBelowCap(tx, ctx.session.user.id);
 
-      const user = await ctx.db.query.UsersTable.findFirst({
-        where: eq(UsersTable.id, ctx.session.user.id),
-        columns: { name: true, email: true, phone: true },
+        const user = await tx.query.UsersTable.findFirst({
+          where: eq(UsersTable.id, ctx.session.user.id),
+          columns: { name: true, email: true, phone: true },
+        });
+        if (!user) throw new TRPCError({ code: "UNAUTHORIZED" });
+
+        const [row] = await tx
+          .insert(BookingsTable)
+          .values({
+            userId: ctx.session.user.id,
+            name: user.name ?? user.email,
+            email: user.email,
+            phone: user.phone,
+            startsAt: input.startsAt,
+            endsAt: addMinutes(input.startsAt, settings.slotMinutes),
+            timezone: input.timezone || null,
+            status: "confirmed",
+            customerNote: input.note || null,
+          })
+          .returning({ id: BookingsTable.id });
+        return row;
       });
-      if (!user) throw new TRPCError({ code: "UNAUTHORIZED" });
-
-      const [booking] = await ctx.db
-        .insert(BookingsTable)
-        .values({
-          userId: ctx.session.user.id,
-          name: user.name ?? user.email,
-          email: user.email,
-          phone: user.phone,
-          startsAt: input.startsAt,
-          endsAt: addMinutes(input.startsAt, settings.slotMinutes),
-          timezone: input.timezone || null,
-          status: "confirmed",
-          customerNote: input.note || null,
-        })
-        .returning({ id: BookingsTable.id });
 
       await sendEventSafely(
         bookingConfirmedEvent.create({

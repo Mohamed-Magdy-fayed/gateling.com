@@ -43,15 +43,12 @@ export default {
       "Ask about your project. Our AI answers now and the team joins when needed.",
     placeholder: "Write your message",
     send: "Send",
-    signInTitle: "Sign in to start chatting",
-    signInBody:
-      "We ask visitors to sign in first so we know who we are talking to and can follow up.",
-    signIn: "Sign in",
     greeting:
       "Hi, I am the Gateling assistant. Tell me what you need built or fixed and I will help.",
     teamJoined: "A Gateling team member has joined this chat.",
     senderTeam: "Gateling team",
     senderAi: "Assistant",
     sendFailed: "Message not sent. Try again.",
+    typing: "Typing…",
   },
 } as const satisfies LanguageMessages;

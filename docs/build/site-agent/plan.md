@@ -1,0 +1,86 @@
+# Build plan: Gateling site & WhatsApp agent (in-code)
+
+Status: **approved by the owner with the default answers** (2026-12-10): model `openrouter/free`; 20 model calls per sender per day, 900 per day overall, mute for 24 h after 3 junk messages; anonymous site chat with Turnstile on the first message.
+Branch: `feat/site-agent` (worktree `G:\apps\gateling.com-bot-booking`)
+
+## Requirement (owner, 2026-12-10)
+
+- An AI agent lives inside the gateling.com code and answers customers on two channels: the site chat (any visitor, signed in or not) and the WhatsApp Cloud API number +20 12 71741743.
+- It runs on OpenRouter free models (1,000 requests/day tier).
+- Junk never reaches the model: repeated greetings, spam, nonsense and harassment are handled in plain code, at zero requests.
+- When the owner messages the API number from their own phone (201123862218), their personal Hermes on the PC answers, not the customer agent.
+- It books the free 30-minute consultation using the booking services already shipped (commit 3882715).
+
+## Premises (verified)
+
+- Booking services exist: `listAvailableSlots`, `bookConsultation`, `requestCustomTime` in `src/features/system/bookings/server/bot-service.ts`.
+- The inbox (ADR-0012) already stores WhatsApp and web threads (`inbox_conversations`, `inbox_messages`), has an `owner` switch (`ai` / `human`), a Meta webhook at `/api/webhooks/meta`, and a Cloud API sender.
+- Today the site chat is sign-in-only and hands messages to Hermes via `HERMES_WEB_CHAT_URL`, which is not set, so nobody answers. WhatsApp deliveries are forwarded to `HERMES_WEBHOOK_URL`, also not set.
+- Vercel production has `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`.
+- Preview deploys run `db:migrate` against the production database, so migrations must be additive.
+
+## User stories (outcomes)
+
+1. **Visitor gets an answer.** A visitor opens the site chat without signing in, asks about services, and gets a useful reply in their language within ~15 s.
+2. **Customer books on WhatsApp.** A customer asks to talk, is offered up to 3 times for a day, picks one, and gets a confirmed 30-minute consultation; the owner sees the lead and booking in the admin.
+3. **Serious client, custom time.** A client asks for a time not offered; the agent records it with `requestCustomTime` and the owner is emailed.
+4. **Junk costs nothing.** "hi" gets one fixed welcome; a second "hi", gibberish, spam bursts and abuse get no model call. After 3 junk messages the sender is muted for 24 h. Every drop is visible in `/chats`.
+5. **Budget holds.** Per-sender cap (default 20 model calls/day) and a global daily budget (default 900). Past the budget, the chat shows a fixed "leave your details, we'll get back to you" reply.
+6. **Owner reaches Hermes.** A message from the owner's number goes, signed, to the personal Hermes through the ngrok address; the customer agent never sees it.
+7. **Human takeover.** Switching a thread to `human` in `/chats` stops the agent for that thread.
+
+## Architecture
+
+New module `src/features/system/agent/`:
+
+| Part | What it does |
+|---|---|
+| `filter.ts` (pure) | `screenMessage(text, recent)` → `welcome` / `drop` / `strike` / `pass`. Greeting and filler list (EN + AR + emoji), repeat detection, gibberish heuristics (symbol ratio, no vowels/Arabic letters, keyboard runs), EN + AR abuse word list. |
+| `limits.ts` | Upstash Redis counters: per-sender daily calls, global daily calls, strikes and 24 h mute. Settings rows for the numbers. |
+| `openrouter.ts` | Plain `fetch` to OpenRouter's OpenAI-compatible API. Model and fallback list from env. Timeout, one retry on 429/5xx. |
+| `prompt.ts` | System prompt, taken from the Docker bot's `SOUL.md` (written from the live site), plus booking rules. |
+| `turn.ts` | `runAgentTurn(conversationId)`: last N messages → model → a **JSON reply contract** `{ reply, action }` where `action` is `none` / `list_slots` / `book` / `custom_time` / `no_reply`. Validated with zod; actions call the booking services; phone comes from the thread, never from model text. |
+
+Why a JSON contract and not native tool calls: free models differ in tool-call support; a validated JSON reply works on any of them and costs one call per turn (a slot lookup may need a second call to phrase the answer).
+
+Flow:
+1. Message stored in the inbox (web send or Meta webhook).
+2. `screenMessage` runs synchronously. Non-`pass` results are stored with a reason and end there.
+3. `pass` sends an Inngest event `agent/message.received` with **debounce ~10 s per conversation**, so a burst becomes one model call.
+4. The Inngest job checks `owner === "ai"`, limits, runs the turn, stores the reply and sends it (web: thread poll picks it up; WhatsApp: existing Cloud API sender).
+
+Routing on `/api/webhooks/meta`: sender matches `OWNER_WHATSAPP_NUMBER` → forward the original, re-signed delivery to `HERMES_WEBHOOK_URL`; everyone else → steps above.
+
+Site chat: anonymous visitors get a signed cookie id; first message needs Turnstile (keys already in Vercel). Signed-in users keep their current thread.
+
+New env: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` (+ optional fallbacks), `OWNER_WHATSAPP_NUMBER`, `HERMES_WEBHOOK_URL` (the ngrok address). `HERMES_WEB_CHAT_URL` / `_TOKEN` are retired.
+
+Decision record: **ADR-0013**, "Customer agent lives in gateling.com", superseding ADR-0012's Hermes-answers-customers part (the inbox and webhook ownership stay).
+
+## Breakdown (increments)
+
+1. ADR-0013 + `filter.ts` with unit tests (EN/AR greetings, repeats, gibberish, abuse).
+2. `limits.ts`, `openrouter.ts`, `prompt.ts`, `turn.ts` with mocked-fetch tests; settings rows; additive migration only if a column is needed (drop reason on messages).
+3. Web chat: anonymous threads, Turnstile, Inngest debounced job, widget changes (no sign-in wall, "typing" state).
+4. WhatsApp: owner routing to Hermes, customer path to the agent, replies via Cloud API.
+5. `/chats` admin: dropped/muted markers, unmute action, budget counter.
+
+Each increment: builder → tester (local DB only) → owner preview → production on the owner's go-ahead.
+
+## Owner steps (not code)
+
+- Create a separate OpenRouter key for gateling.com and paste it into Vercel as `OPENROUTER_API_KEY` (Sensitive, Production).
+- After increment 4 ships: set the Meta app's webhook to `https://gateling.com/api/webhooks/meta` with the verify token already in Vercel.
+- Change the site's WhatsApp link from the personal number to +20 12 71741743 (can ride in increment 3).
+
+## Open questions
+
+1. Model: `openrouter/free` (router across free models) or a fixed model such as the one Hermes uses (`nvidia/nemotron-3.5-lightning:free`)?
+2. Default caps OK: 20 model calls per sender per day, 900 per day overall, mute after 3 junk messages for 24 h?
+3. Anonymous site chat with Turnstile on the first message: OK?
+
+## Progress log
+
+- 2026-12-10: plan drafted and approved. ngrok Windows service running; `https://unfiercely-elvina-tubularly.ngrok-free.dev` → localhost:8090 (502 until Hermes's WhatsApp Cloud adapter listens). `OPENROUTER_API_KEY` set in Vercel production by the owner.
+- 2026-12-10 (increments 1 and 2, builder): ADR-0013 written and linked from ADR-0012 and `docs/STATE.md`. Built `src/features/system/agent/`: `lib/filter.ts` + `lib/abuse-words.ts` (235 tests), `lib/limits.ts`, `lib/replies.ts` (fixed texts), `server/openrouter.ts`, `server/prompt.ts`, `server/turn.ts` (mocked-fetch and mocked-booking tests). New settings 00023 (per-sender daily calls, 20), 00024 (global daily calls, 900), 00025 (strikes before mute, 3) with en/ar labels; env `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` (optional). No migration. `tsc`, `vitest run` and `npm run build` green; Biome would not start on this machine (missing Windows DLL), so lint was not run. Decisions: slot offers, booking confirmations and custom-time acknowledgements are fixed text built from the booking service's real answer (the model's `reply` is dropped for those actions, no second model call); a limits caller reserves one call per turn with `reserveModelCall` and charges the extra repair call from `result.calls` with `chargeExtraModelCalls`; `book` sends business name "Not provided" and the customer's last three messages as the need, because the action contract carries neither.
+- 2026-12-10 (increment 3, builder): anonymous web threads and the debounced agent job. Migration `0033_inbox_visitor_screen` (additive: `inbox_conversations.visitorId` varchar(64) + unique index, `inbox_messages.screen` varchar(32)). `inbox.web.thread`/`send` are public: signed-in users keep their `userId` thread, anonymous visitors use a signed httpOnly cookie (`gl_visitor`, HMAC with `JWT_SECRET_KEY`); first message of a new anonymous thread needs Turnstile (new bot-guard action `chat`, 10 new threads/h/IP), plus a Redis burst limit per visitor (8/min) and per IP (20/min), fail open. Send runs `screenMessage` (`server/intake.ts`): welcome and junk are stored with the reason in `screen`, a pass from a muted sender is marked `muted`, otherwise `agent/message.received` is sent. Inngest `on-agent-message-received` (debounce 10 s per conversation, two steps: decide/reserve, then answer/charge/store) stores the reply through the inbox service; WhatsApp replies are stored `pending` and delivered by the existing `inbox/outbound.requested` sender, so increment 4 only has to route. Over-budget senders get the fixed `OVER_BUDGET` text once per Cairo day (Redis). `inbox/web-message` and the Hermes web-chat hand-off are removed along with `HERMES_WEB_CHAT_URL`; `HERMES_WEB_CHAT_TOKEN` stays because `/api/inbox/ai-outbound` (Hermes reporting its WhatsApp replies) still uses it. Widget has no sign-in wall, shows Turnstile only before the first anonymous message and a typing state (max 30 s). `BUSINESS_WHATSAPP_NUMBER` is now +201271741743; a `WHATSAPP_NUMBER` setting in the DB still overrides it. Biome could not run on this machine; `tsc`, `vitest run` and `npm run build` are green.

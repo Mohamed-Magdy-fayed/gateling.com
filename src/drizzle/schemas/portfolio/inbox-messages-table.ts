@@ -49,6 +49,8 @@ export const InboxMessagesTable = pgTable(
     /** WhatsApp `wamid`; unique so a replayed webhook never double-inserts. */
     waMessageId: varchar({ length: 191 }).unique(),
     error: text(),
+    /** Why the agent's filter did not answer: a drop or strike reason, or `muted`. Null when it passed. */
+    screen: varchar({ length: 32 }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

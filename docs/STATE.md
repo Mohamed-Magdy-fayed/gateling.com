@@ -30,6 +30,6 @@ single source for what is active, what is parked or killed, and why.
 | Architecture and decisions | [`decisions/`](decisions/), [`entity-blueprint.md`](entity-blueprint.md), [`scaling-guide.md`](scaling-guide.md) |
 | Background jobs | [`inngest-offload-policy.md`](inngest-offload-policy.md) |
 | Media uploads | [`media-uploads.md`](media-uploads.md) |
-| WhatsApp inbox, AI/human handoff, site chat | [`inbox.md`](inbox.md), [`decisions/adr-0012-whatsapp-inbox-owns-webhook.md`](decisions/adr-0012-whatsapp-inbox-owns-webhook.md) |
+| WhatsApp inbox, AI/human handoff, site chat | [`inbox.md`](inbox.md), [`decisions/adr-0012-whatsapp-inbox-owns-webhook.md`](decisions/adr-0012-whatsapp-inbox-owns-webhook.md), [ADR-0013](decisions/adr-0013-customer-agent-in-gateling.md) (customer agent in-app; plan: [`build/site-agent/plan.md`](build/site-agent/plan.md)) |
 | Meetings integration | [`meetings-integration.md`](meetings-integration.md) |
 | Deploy facts | Vercel build runs `npm run db:migrate && next build`; merged migrations apply on deploy. Branch flow `feat/*` → `main` (preview retired 2026-11-27; roll back via Vercel or `git revert`). |

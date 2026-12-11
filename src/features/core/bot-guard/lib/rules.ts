@@ -19,6 +19,7 @@ export const botGuardActionValues = [
   "signup",
   "contact",
   "newsletter",
+  "chat",
 ] as const;
 export type BotGuardAction = (typeof botGuardActionValues)[number];
 
@@ -38,6 +39,9 @@ export const RATE_LIMITS: Record<BotGuardAction, number> = {
   signup: 5,
   contact: 5,
   newsletter: 10,
+  // New anonymous chat threads only (the first message); later messages are
+  // limited by the chat's own burst limiter.
+  chat: 10,
 };
 
 export type FormSignalVerdict = "ok" | "honeypot" | "too_fast";

@@ -8,7 +8,7 @@
  * (`+201000000000`) shipped to production and every WhatsApp click reached
  * nothing.
  */
-export const BUSINESS_WHATSAPP_NUMBER = "+201123862218";
+export const BUSINESS_WHATSAPP_NUMBER = "+201271741743";
 
 /**
  * Generate a WhatsApp URL with an optional pre-filled message.
@@ -32,6 +32,20 @@ export function toWhatsAppUrl(phone: string | null | undefined): string | null {
     digits = `20${digits}`;
   }
   return `https://wa.me/${digits}`;
+}
+
+/** How many trailing digits identify a phone across formats ("0112 386 2218", "+20 11 2386 2218"). */
+export const PHONE_MATCH_DIGITS = 10;
+
+/**
+ * The last ten digits of a phone, or null when it has fewer. The one rule the
+ * inbox and the WhatsApp booking bot both use to find a lead by phone.
+ */
+export function phoneMatchTail(phone: string): string | null {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length < PHONE_MATCH_DIGITS
+    ? null
+    : digits.slice(-PHONE_MATCH_DIGITS);
 }
 
 /** Digits-only key for matching walk-in rental phones to login accounts. */

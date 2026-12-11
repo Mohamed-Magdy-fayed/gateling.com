@@ -701,6 +701,18 @@ export default {
     settingName00021: "Sales Sprint Start",
     settingDesc00021:
       "Day 1 of the current sales sprint (YYYY-MM-DD, business timezone). The dashboard scorecard counts only activities logged from that day for 14 days.",
+    settingName00022: "Booking Bot Slots Per Day",
+    settingDesc00022:
+      "The most open consultation slots per day the WhatsApp booking bot may offer (earliest first). The bot never sees more.",
+    settingName00023: "Agent Replies Per Customer Per Day",
+    settingDesc00023:
+      "The most AI replies one customer (WhatsApp number or website visitor) can get per day. Past it they receive a fixed \"leave your details\" reply.",
+    settingName00024: "Agent Requests Per Day (All Customers)",
+    settingDesc00024:
+      "The most AI model requests the customer agent may make per day across all customers (the free tier is about 1,000). Past it everyone receives the fixed reply until tomorrow.",
+    settingName00025: "Agent Junk Strikes Before Mute",
+    settingDesc00025:
+      "How many junk messages (gibberish or abuse) a sender may send before the agent ignores them for 24 hours.",
     settingsSecretSet: "Set (hidden)",
     settingsSecretNotSet: "Not set",
     settingsSecretPlaceholder: "Paste a new value to replace the stored one",

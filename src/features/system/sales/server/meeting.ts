@@ -4,6 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 
 import type { db as database } from "@/drizzle";
 import { type Lead, LeadActivitiesTable, LeadsTable } from "@/drizzle/schema";
+import { DEMO_DURATION_MINUTES } from "@/features/system/sales/lib/demo-duration";
 import {
   type ExternalUser,
   ensureScheduledMeeting,
@@ -19,8 +20,6 @@ import {
  */
 
 type Db = typeof database;
-
-export const DEMO_DURATION_MINUTES = 45;
 
 export function leadDemoExternalRef(leadId: string): string {
   return `lead:${leadId}:demo`;
@@ -75,6 +74,8 @@ export async function provisionLeadDemoMeeting(
   scheduledAt: Date,
   timezone: string,
   host: ExternalUser,
+  /** Defaults to a sales demo; the booking bot's consultations pass 30. */
+  durationMinutes: number = DEMO_DURATION_MINUTES,
 ): Promise<{
   code: string;
   guestUrl: string;
@@ -86,7 +87,7 @@ export async function provisionLeadDemoMeeting(
     title: `Demo — ${lead.name}`,
     host,
     scheduledAt,
-    durationMinutes: DEMO_DURATION_MINUTES,
+    durationMinutes,
     timezone,
     settings: { waitingRoom: true, allowGuests: true },
   });

@@ -1,5 +1,6 @@
 import {
   index,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -73,6 +74,13 @@ export const LeadActivitiesTable = pgTable(
     notes: text(),
     /** When the next follow-up was promised. Null when nothing was promised. */
     nextActionAt: timestamp({ withTimezone: true }),
+    /**
+     * Length of the meeting a `demo_scheduled` row books, in minutes. Null
+     * means the sales-demo default (`DEMO_DURATION_MINUTES`, 45); the
+     * WhatsApp booking bot's consultations write 30. It is what lets a
+     * scheduled demo count as busy time for exactly as long as it lasts.
+     */
+    durationMinutes: integer(),
     /** Set when that promise is kept; until then the lead counts as overdue. */
     nextActionDoneAt: timestamp({ withTimezone: true }),
     createdBy,

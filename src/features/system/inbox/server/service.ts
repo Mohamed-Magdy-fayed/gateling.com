@@ -6,10 +6,11 @@ import {
   InboxMessagesTable,
   LeadsTable,
 } from "@/drizzle/schema";
+import { phoneMatchTail } from "@/lib/phone";
 import type { ParsedInbound, ParsedStatus } from "./parse-delivery";
+import { leadPhoneTailMatches } from "./phone-match";
 
 const PREVIEW_LENGTH = 140;
-const PHONE_MATCH_DIGITS = 10;
 
 export function previewOf(body: string): string {
   return body.length > PREVIEW_LENGTH
@@ -22,15 +23,12 @@ export function previewOf(body: string): string {
  * ("0112 386 2218", "+20 11 2386 2218"), so match on the last ten digits.
  */
 export async function findLeadIdByPhone(waId: string): Promise<string | null> {
-  const digits = waId.replace(/\D/g, "");
-  if (digits.length < PHONE_MATCH_DIGITS) return null;
-  const tail = digits.slice(-PHONE_MATCH_DIGITS);
+  const tail = phoneMatchTail(waId);
+  if (!tail) return null;
   const [row] = await db
     .select({ id: LeadsTable.id })
     .from(LeadsTable)
-    .where(
-      sql`right(regexp_replace(coalesce(${LeadsTable.whatsappPhone}, ${LeadsTable.phone}, ''), '\\D', '', 'g'), ${PHONE_MATCH_DIGITS}) = ${tail}`,
-    )
+    .where(leadPhoneTailMatches(tail))
     .limit(1);
   return row?.id ?? null;
 }
@@ -159,4 +157,79 @@ export async function recordAiOutbound({
       .where(eq(InboxConversationsTable.id, conversation.id));
   }
   return Boolean(inserted);
+}
+
+/** Store one message a signed-in or anonymous visitor wrote in the site widget. */
+export async function recordWebCustomerMessage({
+  conversationId,
+  body,
+}: {
+  conversationId: string;
+  body: string;
+}): Promise<{ id: string }> {
+  const now = new Date();
+  const [message] = await db
+    .insert(InboxMessagesTable)
+    .values({
+      conversationId,
+      direction: "inbound",
+      sender: "customer",
+      body,
+      delivery: "received",
+      createdAt: now,
+    })
+    .returning({ id: InboxMessagesTable.id });
+  await db
+    .update(InboxConversationsTable)
+    .set({
+      lastMessagePreview: previewOf(body),
+      lastMessageAt: now,
+      lastInboundAt: now,
+      unreadCount: sql`${InboxConversationsTable.unreadCount} + 1`,
+      status: "open",
+    })
+    .where(eq(InboxConversationsTable.id, conversationId));
+  return message;
+}
+
+/** Record why the agent's filter did not answer a message (drop/strike reason or `muted`). */
+export async function markMessageScreen(
+  messageId: string,
+  screen: string,
+): Promise<void> {
+  await db
+    .update(InboxMessagesTable)
+    .set({ screen: screen.slice(0, 32) })
+    .where(eq(InboxMessagesTable.id, messageId));
+}
+
+/**
+ * Store a reply the in-app agent produced. Web replies are visible to the
+ * widget's poll as soon as they are stored (`sent`); WhatsApp replies are
+ * `pending` until the Cloud API sender delivers them.
+ */
+export async function recordAgentMessage({
+  conversationId,
+  body,
+  channel,
+}: {
+  conversationId: string;
+  body: string;
+  channel: "whatsapp" | "web";
+}): Promise<{ id: string }> {
+  const [message] = await db
+    .insert(InboxMessagesTable)
+    .values({
+      conversationId,
+      direction: "outbound",
+      sender: "ai",
+      body,
+      delivery: channel === "web" ? "sent" : "pending",
+    })
+    .returning({ id: InboxMessagesTable.id });
+  await db
+    .update(InboxConversationsTable)
+    .set({ lastMessagePreview: previewOf(body), lastMessageAt: new Date() })
+    .where(eq(InboxConversationsTable.id, conversationId));
+  return message;
 }

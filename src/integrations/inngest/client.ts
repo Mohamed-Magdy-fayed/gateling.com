@@ -54,8 +54,19 @@ export const leadDemoScheduledEvent = eventType("lead/demo-scheduled", {
     leadId: z.string(),
     activityId: z.string(),
     scheduledAt: z.string(),
+    /** Absent (older events, sales demos) means the 45-minute demo default. */
+    durationMinutes: z.number().int().positive().optional(),
   }),
 });
+
+/**
+ * The WhatsApp booking bot recorded a client's preferred times (nothing is
+ * booked); the owner is emailed to decide.
+ */
+export const leadCustomTimeRequestedEvent = eventType(
+  "lead/custom-time-requested",
+  { schema: z.object({ leadId: z.string(), activityId: z.string() }) },
+);
 
 /** A verified delivery from Gateling Meetings; `id` doubles as the Inngest event id for dedupe. */
 export const meetingsWebhookReceivedEvent = eventType(
@@ -89,7 +100,10 @@ export const inboxOutboundRequestedEvent = eventType(
   { schema: z.object({ messageId: z.string() }) },
 );
 
-/** A signed-in visitor wrote in the site widget; ask the AI to answer unless a human owns the chat. */
-export const inboxWebMessageEvent = eventType("inbox/web-message", {
-  schema: z.object({ conversationId: z.string(), messageId: z.string() }),
+/**
+ * A customer message got past the junk filter; the in-app agent should answer
+ * (debounced per conversation, skipped while a human owns the chat).
+ */
+export const agentMessageReceivedEvent = eventType("agent/message.received", {
+  schema: z.object({ conversationId: z.string() }),
 });

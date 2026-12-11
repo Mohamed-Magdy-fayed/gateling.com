@@ -1,0 +1,29 @@
+# ADR-0013: The customer agent lives in gateling.com
+
+- **Date:** 2026-12-10
+- **Status:** accepted
+- **Supersedes:** the "Hermes answers customers" part of [ADR-0012](adr-0012-whatsapp-inbox-owns-webhook.md)
+
+## Context
+ADR-0012 made gateling.com own the WhatsApp webhook and the AI/human switch, and let Hermes (the personal agent on the owner's PC) answer customers. In practice nobody answers: `HERMES_WEB_CHAT_URL` and `HERMES_WEBHOOK_URL` are unset, the site chat needs a sign-in, and a PC that is off means a silent business number. The booking services (`listAvailableSlots`, `bookConsultation`, `requestCustomTime`) now exist in-process, so an agent in the same codebase can book the free 30-minute consultation without a network hop.
+
+## Decision
+The customer agent, for both site-chat visitors and WhatsApp customers, runs inside gateling.com (`src/features/system/agent/`) on OpenRouter free models (`OPENROUTER_MODEL`, default `openrouter/free`; `OPENROUTER_API_KEY`).
+
+- Junk never reaches the model: a pure filter (`screenMessage`) drops repeats and repeated greetings, answers a first greeting with a fixed welcome, and strikes gibberish and abuse. Three strikes mute the sender for 24 hours.
+- Spend is capped in Redis: a per-sender daily budget (default 20 model calls) and a global daily budget (default 900), both editable in system settings. Past the budget the sender gets a fixed "leave your details" reply.
+- The model answers through a validated JSON contract (`reply` plus one `action`), not native tool calls, because free models differ in tool-call support. Booking actions call the in-process booking services; the phone and name come from the conversation record, never from model text.
+- Site chat is open to anonymous visitors: a signed httpOnly cookie (`JWT_SECRET_KEY`, HMAC) keys their thread by `visitorId`; the first message of a new anonymous thread needs a Turnstile token, and sends are burst-limited per visitor and per IP in Redis.
+- What stays from ADR-0012: the inbox tables, gateling.com owning `/api/webhooks/meta`, and the `owner` (`ai` / `human`) switch. `ai` now means the in-app agent; `human` stops it for that thread.
+- The owner's own WhatsApp number is routed differently: messages from `OWNER_WHATSAPP_NUMBER` are forwarded, re-signed, to the personal Hermes at `HERMES_WEBHOOK_URL` (an ngrok address) and never reach the customer agent. `HERMES_WEB_CHAT_URL` is retired (removed in increment 3). `HERMES_WEB_CHAT_TOKEN` stays for now: it guards `/api/inbox/ai-outbound`, where Hermes reports its WhatsApp replies.
+
+## Alternatives considered
+- **Keep Hermes as the customer agent:** depends on a PC and a tunnel being up, and cannot share the booking services' database transactions.
+- **A paid model API:** better answers, but a cost for every abusive message; the free tier plus a code filter keeps the cost at zero.
+- **Native tool calls:** cleaner in theory, unreliable across free models.
+
+## Consequences
+- Answer quality is bounded by whatever free model OpenRouter routes to; a fixed fallback reply covers model failures and invalid output.
+- The daily budget is a hard ceiling (OpenRouter's free tier is about 1,000 requests a day), so a flood degrades to the fixed reply rather than to a bill.
+- Replies are produced by a background job (Inngest, debounced per conversation), so a web visitor sees a short "typing" state rather than an instant answer.
+- Hermes keeps one job on this number: the owner's own messages.

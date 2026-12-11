@@ -140,6 +140,7 @@ export function YesPath({
             outcome: yesOutcome(input.step, input.answer),
             notes: null,
             nextActionAt: null,
+            durationMinutes: null,
             nextActionDoneAt: null,
             createdBy: "",
             createdAt: now,
