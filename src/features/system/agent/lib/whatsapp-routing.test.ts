@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
   agentOnWhatsAppMode,
   hermesPayload,
+  isB2olakCodeRequest,
   isOwnerSender,
   normaliseWhatsAppNumber,
   routeWhatsAppInbound,
@@ -29,9 +30,9 @@ describe("routeWhatsAppInbound", () => {
   });
 
   test("a human takeover stops both the agent and Hermes", () => {
-    expect(
-      routeWhatsAppInbound({ ...base, conversationOwner: "human" }),
-    ).toBe("none");
+    expect(routeWhatsAppInbound({ ...base, conversationOwner: "human" })).toBe(
+      "none",
+    );
     expect(
       routeWhatsAppInbound({
         ...base,
@@ -237,5 +238,39 @@ describe("hermesPayload", () => {
     expect(hermesPayload("x", new Set())).toBe("x");
     const odd = { object: "page", entry: "nope" };
     expect(hermesPayload(odd, new Set())).toBe(odd);
+  });
+});
+
+describe("b2olak code requests", () => {
+  const base = {
+    inserted: true,
+    fromOwner: false,
+    conversationOwner: "ai" as const,
+    agentOnWhatsApp: true,
+  };
+
+  test("go to b2olak, even in a human-owned chat", () => {
+    expect(routeWhatsAppInbound({ ...base, b2olakCode: true })).toBe("b2olak");
+    expect(
+      routeWhatsAppInbound({
+        ...base,
+        conversationOwner: "human",
+        b2olakCode: true,
+      }),
+    ).toBe("b2olak");
+  });
+
+  test("a Meta retry still goes nowhere", () => {
+    expect(
+      routeWhatsAppInbound({ ...base, inserted: false, b2olakCode: true }),
+    ).toBe("none");
+  });
+
+  test("match the prefilled phrases only", () => {
+    expect(isB2olakCodeRequest("كود بقولك")).toBe(true);
+    expect(isB2olakCodeRequest("  B2OLAK  code")).toBe(true);
+    expect(isB2olakCodeRequest("كُود بقولك")).toBe(true);
+    expect(isB2olakCodeRequest("what is b2olak code?")).toBe(false);
+    expect(isB2olakCodeRequest("عايز كود خصم")).toBe(false);
   });
 });

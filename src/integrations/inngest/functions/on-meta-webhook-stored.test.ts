@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   ownerNumber: null as string | null,
   switchOn: true,
   parsed: {
-    inbound: [] as Array<{ waMessageId: string; waId: string }>,
+    inbound: [] as Array<{ waMessageId: string; waId: string; body: string }>,
     statuses: [] as unknown[],
   },
   ingestInbound: vi.fn(),
@@ -19,7 +19,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/env/server", () => ({
-  env: { HERMES_WEBHOOK_URL: "https://hermes.test/hook", META_APP_SECRET: "x" },
+  env: {
+    HERMES_WEBHOOK_URL: "https://hermes.test/hook",
+    META_APP_SECRET: "x",
+    B2OLAK_CODE_WEBHOOK_URL: "https://b2olak.test/api/whatsapp/code-requests",
+    B2OLAK_FORWARD_SECRET: "s".repeat(32),
+  },
 }));
 vi.mock("@/drizzle", () => ({
   db: {
@@ -67,8 +72,8 @@ beforeEach(() => {
   mocks.switchOn = true;
   mocks.parsed = {
     inbound: [
-      { waMessageId: "wamid.C", waId: CUSTOMER },
-      { waMessageId: "wamid.O", waId: OWNER },
+      { waMessageId: "wamid.C", waId: CUSTOMER, body: "hi" },
+      { waMessageId: "wamid.O", waId: OWNER, body: "hello" },
     ],
     statuses: [],
   };
@@ -108,7 +113,9 @@ describe("onMetaWebhookStored", () => {
       async () => new Response(null, { status: 502 }),
     );
     const step = fakeStep();
-    await expect(handler({ event, step })).rejects.toThrow("Hermes answered 502");
+    await expect(handler({ event, step })).rejects.toThrow(
+      "Hermes answered 502",
+    );
     expect(mocks.intake).toHaveBeenCalledWith("id-wamid.C", {});
     expect(step.ids.indexOf("agent-intake-id-wamid.C")).toBeLessThan(
       step.ids.indexOf("forward-to-hermes"),
@@ -150,5 +157,54 @@ describe("onMetaWebhookStored", () => {
       toAgent: ["queued"],
     });
     expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  test("a b2olak code request goes to b2olak only, before Hermes, and never to the agent", async () => {
+    mocks.parsed.inbound = [
+      { waMessageId: "wamid.K", waId: CUSTOMER, body: "كود بقولك" },
+      { waMessageId: "wamid.O", waId: OWNER, body: "hello" },
+    ];
+    const step = fakeStep();
+    const result = await handler({ event, step });
+
+    expect(mocks.intake).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ toB2olak: 1, toHermes: 1, toAgent: [] });
+    expect(step.ids.indexOf("forward-to-b2olak")).toBeLessThan(
+      step.ids.indexOf("forward-to-hermes"),
+    );
+    const [url, init] = mocks.fetch.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe("https://b2olak.test/api/whatsapp/code-requests");
+    expect(
+      (init.headers as Record<string, string>)["x-gateling-signature"],
+    ).toBe("sha256=test");
+  });
+
+  test("a code request is not sent to Hermes even with the agent off", async () => {
+    mocks.ownerNumber = null;
+    mocks.parsed.inbound = [
+      { waMessageId: "wamid.K", waId: CUSTOMER, body: "b2olak code" },
+    ];
+    const result = await handler({ event, step: fakeStep() });
+    expect(result).toMatchObject({
+      toB2olak: 1,
+      toHermes: 0,
+      forwarded: false,
+    });
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("a b2olak outage fails the run so the code request is retried", async () => {
+    mocks.parsed.inbound = [
+      { waMessageId: "wamid.K", waId: CUSTOMER, body: "b2olak code" },
+    ];
+    mocks.fetch.mockImplementation(
+      async () => new Response(null, { status: 502 }),
+    );
+    await expect(handler({ event, step: fakeStep() })).rejects.toThrow(
+      "b2olak answered 502",
+    );
   });
 });
