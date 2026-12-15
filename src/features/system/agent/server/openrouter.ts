@@ -25,6 +25,13 @@ export const DEFAULT_OPENROUTER_MODEL = "meta/muse-ember-1.1:free";
 /** One attempt on this model when the primary fails in a retryable way. */
 export const FALLBACK_OPENROUTER_MODEL =
   "nvidia/nemotron-3-ultra-550b-a55b:free";
+/**
+ * Last free step: the model the site used before 2026-12-15, known to accept
+ * this client's request (JSON format, reasoning off). On 2026-12-15 the live
+ * site saw Muse Ember refuse a request at once with a non-retryable status,
+ * so every free model now gets its turn before the team fallback.
+ */
+export const LAST_FREE_OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 
 /** Only free models may run: an id ending in ":free" or the free router. */
 export function isFreeModel(model: string): boolean {
@@ -104,6 +111,13 @@ const responseSchema = z.object({
 });
 
 const isRetryable = (status: number) => status === 429 || status >= 500;
+/**
+ * A refusal about this model or this request shape (bad request, no endpoint
+ * for these parameters, unprocessable). Not worth a retry on the same model,
+ * but another model may take it.
+ */
+const isModelSpecific = (status: number) =>
+  status === 400 || status === 404 || status === 422;
 const sleep = (ms: number) =>
   ms > 0 ? new Promise<void>((resolve) => setTimeout(resolve, ms)) : undefined;
 
@@ -237,7 +251,10 @@ async function runModel(
 /** Worth trying the fallback model: the primary may be busy or down. */
 function isFallbackWorthy(error: unknown): error is OpenRouterError {
   if (!(error instanceof OpenRouterError)) return false;
-  if (error.code === "http") return isRetryable(error.status ?? 0);
+  if (error.code === "http") {
+    const status = error.status ?? 0;
+    return isRetryable(status) || isModelSpecific(status);
+  }
   return (
     error.code === "timeout" || error.code === "network" || error.code === "empty"
   );
@@ -297,19 +314,26 @@ async function runFreeModels(
   ctx: Requester,
   model: string,
 ): Promise<ChatCompletion> {
-  try {
-    return await runModel(ctx, model, 2);
-  } catch (error) {
-    if (model === FALLBACK_OPENROUTER_MODEL || !isFallbackWorthy(error)) {
-      throw error;
+  // The configured model first (two attempts), then each later free step once.
+  const chain = [model, FALLBACK_OPENROUTER_MODEL, LAST_FREE_OPENROUTER_MODEL];
+  const steps = chain.slice(chain.lastIndexOf(model));
+  let lastError: unknown;
+  for (const [index, step] of steps.entries()) {
+    if (index > 0) {
+      if (!isFallbackWorthy(lastError)) throw lastError;
+      console.warn(
+        `[agent] openrouter fallback to ${step} (${reason(lastError)})`,
+      );
+      // Same context, so `attempts` keeps counting every request.
+      ctx.timeoutMs = ctx.fallbackTimeoutMs;
     }
-    console.warn(
-      `[agent] openrouter fallback to ${FALLBACK_OPENROUTER_MODEL} (${reason(error)})`,
-    );
-    // Same context, so `attempts` keeps counting every request.
-    ctx.timeoutMs = ctx.fallbackTimeoutMs;
-    return runModel(ctx, FALLBACK_OPENROUTER_MODEL, 1);
+    try {
+      return await runModel(ctx, step, index === 0 ? 2 : 1);
+    } catch (error) {
+      lastError = error;
+    }
   }
+  throw lastError;
 }
 
 const FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;

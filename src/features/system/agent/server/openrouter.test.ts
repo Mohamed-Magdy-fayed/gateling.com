@@ -12,6 +12,7 @@ import {
   chatCompletion,
   DEFAULT_OPENROUTER_MODEL,
   FALLBACK_OPENROUTER_MODEL,
+  LAST_FREE_OPENROUTER_MODEL,
   OPENROUTER_URL,
   OpenRouterError,
   parseModelJson,
@@ -308,14 +309,47 @@ describe("fallback model", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  test("no fallback when the primary already is the fallback model", async () => {
+  test("no fallback when the primary already is the last free model", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    env.OPENROUTER_MODEL = FALLBACK_OPENROUTER_MODEL;
+    env.OPENROUTER_MODEL = LAST_FREE_OPENROUTER_MODEL;
     const { fetchImpl } = scripted([{ status: 429 }, { status: 429 }, ok("{}")]);
     await expect(
       chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
     ).rejects.toMatchObject({ code: "http", status: 429 });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  test("a model refusal (404) moves on to the next free model at once", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { fetchImpl, calls } = scripted([
+      { status: 404 },
+      ok('{"reply":"hi"}', FALLBACK_OPENROUTER_MODEL),
+    ]);
+    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
+    expect(usedModels(calls)).toEqual([
+      DEFAULT_OPENROUTER_MODEL,
+      FALLBACK_OPENROUTER_MODEL,
+    ]);
+    expect(warn).toHaveBeenCalledWith(
+      `[agent] openrouter fallback to ${FALLBACK_OPENROUTER_MODEL} (http 404)`,
+    );
+  });
+
+  test("the last free model runs when both earlier ones refuse", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { fetchImpl, calls } = scripted([
+      { status: 400 },
+      { status: 400 },
+      ok("{}", LAST_FREE_OPENROUTER_MODEL),
+    ]);
+    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    expect(result.model).toBe(LAST_FREE_OPENROUTER_MODEL);
+    expect(usedModels(calls)).toEqual([
+      DEFAULT_OPENROUTER_MODEL,
+      FALLBACK_OPENROUTER_MODEL,
+      LAST_FREE_OPENROUTER_MODEL,
+    ]);
   });
 });
 
@@ -330,6 +364,7 @@ describe("paid last step", () => {
       { status: 429 },
       { status: 429 },
       { status: 429 },
+      { status: 429 },
       ok("{}", PAID),
     ]);
     await expect(
@@ -338,10 +373,11 @@ describe("paid last step", () => {
     expect(usedModels(calls)).not.toContain(PAID);
   });
 
-  test("set, it runs once after both free models fail at the daily cap", async () => {
+  test("set, it runs once after every free model fails at the daily cap", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     env.OPENROUTER_PAID_FALLBACK_MODEL = PAID;
     const { fetchImpl, calls } = scripted([
+      { status: 429 },
       { status: 429 },
       { status: 429 },
       { status: 429 },
@@ -353,6 +389,7 @@ describe("paid last step", () => {
       DEFAULT_OPENROUTER_MODEL,
       DEFAULT_OPENROUTER_MODEL,
       FALLBACK_OPENROUTER_MODEL,
+      LAST_FREE_OPENROUTER_MODEL,
       PAID,
     ]);
   });

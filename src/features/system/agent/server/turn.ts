@@ -493,7 +493,9 @@ export async function runAgentTurn(
     }
   } catch (error) {
     const code = error instanceof OpenRouterError ? error.code : "unexpected";
-    console.error(`[agent] model call failed: ${code}`);
+    const status =
+      error instanceof OpenRouterError && error.status ? ` ${error.status}` : "";
+    console.error(`[agent] model call failed: ${code}${status}`);
     return fallback(code);
   }
   if (!parsed) return fallback("invalid_output");
