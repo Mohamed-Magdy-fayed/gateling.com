@@ -4,7 +4,9 @@ import { SOLUTION_VERTICALS } from "@/app/(landing-pages)/solutions/_solutions";
 import { api } from "@/integrations/trpc/server";
 import { absoluteUrl } from "@/lib/json-ld";
 import {
+  AR_ATELIER_SYSTEM_PATH,
   AR_CUSTOM_SYSTEMS_PATH,
+  AR_READY_OR_CUSTOM_PATH,
   EN_CUSTOM_SYSTEMS_PATH,
 } from "@/lib/locale-twins";
 import { customSystemsLanguages } from "@/lib/seo";
@@ -40,6 +42,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...staticRoute(AR_CUSTOM_SYSTEMS_PATH, "monthly", 0.9),
       alternates: { languages: customSystemsLanguages() },
     },
+    // Arabic-only answer pages, no English twin.
+    staticRoute(AR_ATELIER_SYSTEM_PATH, "monthly", 0.8),
+    staticRoute(AR_READY_OR_CUSTOM_PATH, "monthly", 0.7),
     staticRoute("/about", "monthly", 0.7),
     staticRoute("/contact", "monthly", 0.8),
     staticRoute("/solutions", "monthly", 0.7),

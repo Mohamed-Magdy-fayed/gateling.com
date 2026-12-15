@@ -5,7 +5,12 @@ import {
   updateUserSessionExpiration,
 } from "@/features/core/auth/core";
 import { LOCALE_COOKIE_NAME } from "@/features/core/i18n/lib";
-import { AR_CUSTOM_SYSTEMS_PATH } from "@/lib/locale-twins";
+import {
+  AR_ATELIER_SYSTEM_PATH,
+  AR_CUSTOM_SYSTEMS_PATH,
+  AR_READY_OR_CUSTOM_PATH,
+  isArabicPinnedPath,
+} from "@/lib/locale-twins";
 import { PUBLIC_SITE_PATHS } from "@/features/public-catalog/lib/public-tabs";
 import { getProtectedScreenDefinitionByPathname } from "@/features/system/registry";
 import { isPublishedSlug, type SlugKind } from "@/lib/published-slug";
@@ -25,6 +30,8 @@ const publicRoutes = [
   "/work/",
   "/blog/",
   AR_CUSTOM_SYSTEMS_PATH,
+  AR_ATELIER_SYSTEM_PATH,
+  AR_READY_OR_CUSTOM_PATH,
   "/feedback",
   "/robots.txt",
   "/sitemap.xml",
@@ -89,11 +96,11 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // `/ar/custom-systems` is Arabic at its own URL. Crawlers send no locale
+  // `/ar/custom-systems` (and the other Arabic-only pages) are Arabic at their own URL. Crawlers send no locale
   // cookie and a visitor may carry an `en` one, so pin the locale for this
   // request: the root layout and `getT()` read the cookie, and this is the only
   // way to make `<html lang dir>` and the copy follow the URL.
-  if (request.nextUrl.pathname === AR_CUSTOM_SYSTEMS_PATH) {
+  if (isArabicPinnedPath(request.nextUrl.pathname)) {
     if (isPassThrough(response)) {
       const headers = new Headers(request.headers);
       headers.set("cookie", withLocaleCookie(request.cookies.getAll(), "ar"));

@@ -9,10 +9,13 @@ export function WhatsAppCta({
   href,
   label,
   variant = "outline",
+  source = "ar-custom-systems",
 }: {
   href: string;
   label: string;
   variant?: "outline" | "default";
+  /** Page name reported with the GA event. */
+  source?: string;
 }) {
   return (
     <AnchorButton
@@ -26,7 +29,7 @@ export function WhatsAppCta({
         trackPixelEvent("Contact", { content_name: "WhatsApp" });
         trackGaEvent("contact", {
           method: "whatsapp",
-          source: "ar-custom-systems",
+          source,
         });
       }}
     >

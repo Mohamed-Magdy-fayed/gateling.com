@@ -123,5 +123,7 @@ export default {
     finalSubheading:
       "A free call with no commitment. We'll tell you what we'd build, and whether you need it at all.",
     englishVersion: "Read this page in English",
+    relatedAtelier: "Dress rental system for ateliers (Arabic)",
+    relatedGuide: "Ready-made or custom system? (Arabic guide)",
   },
 } as const;

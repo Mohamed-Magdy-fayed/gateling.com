@@ -33,7 +33,9 @@ import { getPublicChatSettings } from "@/features/system/settings/server/public-
 import { api } from "@/integrations/trpc/server";
 import { breadcrumbJsonLd, canonicalUrl, serializeJsonLd } from "@/lib/json-ld";
 import {
+  AR_ATELIER_SYSTEM_PATH,
   AR_CUSTOM_SYSTEMS_PATH,
+  AR_READY_OR_CUSTOM_PATH,
   EN_CUSTOM_SYSTEMS_PATH,
 } from "@/lib/locale-twins";
 import { BUSINESS_WHATSAPP_NUMBER, generateWhatsAppUrl } from "@/lib/phone";
@@ -323,7 +325,21 @@ export default async function CustomSystemsPage() {
             </LinkButton>
             <WhatsAppCta href={whatsappHref} label={k("ctaWhatsApp")} />
           </div>
-          <p className="mt-8 text-sm">
+          <p className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
+            <Link
+              href={AR_READY_OR_CUSTOM_PATH}
+              className="text-primary underline underline-offset-4"
+            >
+              {k("relatedGuide")}
+            </Link>
+            <Link
+              href={AR_ATELIER_SYSTEM_PATH}
+              className="text-primary underline underline-offset-4"
+            >
+              {k("relatedAtelier")}
+            </Link>
+          </p>
+          <p className="mt-4 text-sm">
             <Link
               href={EN_CUSTOM_SYSTEMS_PATH}
               hrefLang="en"

@@ -128,5 +128,7 @@ export default {
     finalSubheading:
       "مكالمة مجانية من غير التزام. هنقولك هنبني إيه، وهل انت محتاجه أصلًا.",
     englishVersion: "Read this page in English",
+    relatedAtelier: "برنامج اتيليه لتأجير الفساتين",
+    relatedGuide: "سيستم جاهز ولا مخصص؟ إزاي تختار",
   },
 } as const;
