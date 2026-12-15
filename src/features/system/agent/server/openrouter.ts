@@ -105,10 +105,20 @@ const responseSchema = z.object({
     .optional(),
   // OpenRouter reports some upstream failures as a 200 with an error body.
   error: z
-    .object({ code: z.union([z.number(), z.string()]).optional() })
+    .object({
+      code: z.union([z.number(), z.string()]).optional(),
+      message: z.string().optional(),
+    })
     .passthrough()
     .optional(),
 });
+
+/**
+ * Muse Ember thinks before it answers and refused every request with
+ * reasoning turned off (400 on the live site, 2026-12-15), so it keeps its
+ * thinking; the 2000-token `MAX_TOKENS` leaves room for it.
+ */
+export const mustThink = (model: string) => model.startsWith("meta/muse-ember");
 
 const isRetryable = (status: number) => status === 429 || status >= 500;
 /**
@@ -147,8 +157,9 @@ async function requestOnce(
         max_tokens: MAX_TOKENS,
         // Reasoning models (Nemotron included) spend the whole token budget
         // thinking even at effort "low" and return empty content
-        // (finish "length"). A chat reply needs no reasoning: turn it off.
-        reasoning: { enabled: false },
+        // (finish "length"). A chat reply needs no reasoning: turn it off,
+        // except for models that must think first and refuse it (400).
+        ...(mustThink(model) ? {} : { reasoning: { enabled: false } }),
       }),
       signal: controller.signal,
     });
@@ -212,6 +223,13 @@ async function runModel(
           : null;
 
     if (failedStatus !== null) {
+      // OpenRouter's own error text, never the customer's words.
+      const detail = parsed.success ? parsed.data.error?.message : undefined;
+      console.warn(
+        `[agent] openrouter ${model} answered ${failedStatus}${
+          detail ? `: ${detail.slice(0, 200)}` : ""
+        }`,
+      );
       if (attempt < maxAttempts && isRetryable(failedStatus)) {
         console.warn(`[agent] openrouter ${failedStatus}, retrying once`);
         await sleep(ctx.retryDelayMs);

@@ -64,7 +64,8 @@ describe("chatCompletion", () => {
     expect(headers.Authorization).toBe("Bearer sk-or-test-key");
     const body = JSON.parse(String(calls[0].init.body));
     expect(body.model).toBe("meta/muse-ember-1.1:free");
-    expect(body.reasoning).toEqual({ enabled: false });
+    // Muse Ember must think first; it refuses reasoning turned off.
+    expect(body.reasoning).toBeUndefined();
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages).toEqual(messages);
   });
@@ -317,6 +318,28 @@ describe("fallback model", () => {
       chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
     ).rejects.toMatchObject({ code: "http", status: 429 });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  test("other models get reasoning turned off", async () => {
+    env.OPENROUTER_MODEL = "vendor/other:free";
+    const { fetchImpl, calls } = scripted([ok("{}")]);
+    await chatCompletion({ messages, fetchImpl });
+    expect(JSON.parse(String(calls[0].init.body)).reasoning).toEqual({
+      enabled: false,
+    });
+  });
+
+  test("logs OpenRouter's error text with the status", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { fetchImpl } = scripted([
+      { status: 401, body: { error: { code: 401, message: "No auth" } } },
+    ]);
+    await expect(
+      chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
+    ).rejects.toMatchObject({ code: "http", status: 401 });
+    expect(warn).toHaveBeenCalledWith(
+      `[agent] openrouter ${DEFAULT_OPENROUTER_MODEL} answered 401: No auth`,
+    );
   });
 
   test("a model refusal (404) moves on to the next free model at once", async () => {
