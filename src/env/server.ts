@@ -73,11 +73,15 @@ export const env = createEnv({
       )
       .optional(),
 
-    // The in-app customer agent (features/system/agent, ADR-0013). Unset, it
-    // answers with its fixed fallback reply. The model defaults to
-    // the free nvidia/nemotron-3.5-super-vl:free (fallback: nemotron-3-ultra-550b-a55b:free); non-free ids are refused.
+    // The in-app customer agent (features/system/agent, ADR-0013). It walks
+    // the same free model chain as Hermes (agent/server/openrouter.ts):
+    // OpenRouter first, then NVIDIA NIM, then Google Gemini. A step whose
+    // key is unset is skipped; with no key at all it answers with its fixed
+    // fallback reply. OPENROUTER_MODEL overrides the primary if it is free.
     OPENROUTER_API_KEY: z.string().min(1).optional(),
     OPENROUTER_MODEL: z.string().min(1).optional(),
+    NVIDIA_API_KEY: z.string().min(1).optional(),
+    GOOGLE_API_KEY: z.string().min(1).optional(),
 
     NODE_ENV: z
       .enum(["development", "test", "production"])
