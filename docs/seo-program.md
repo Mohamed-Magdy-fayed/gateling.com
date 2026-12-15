@@ -44,12 +44,13 @@ in the same change (non-negotiable #4).
   no other `/ar` routes, Arabic elsewhere still has no distinct URL, and a future `/ar/*` locale tree is
   still `noindex` with an English canonical. Do not copy the proxy pin to other pages without
   re-deciding that. Arabic remains a full app language — new user-facing strings still need `en` + `ar` entries.
-- **Proposed 2026-12-15, NOT decided (branch `feat/seo-overnight-2026-12-15`, preview only):** two more
+- **Second exception, decided 2026-12-15 (owner said yes, shipped from `feat/seo-overnight-2026-12-15`):** two more
   Arabic-only answer pages, `/ar/atelier-system` (`برنامج اتيليه`, brief #1 in
   `docs/seo-research/dress-rental-atelier-software.md`) and `/ar/ready-or-custom-system`
   (`سيستم جاهز ولا مخصص`). They join the proxy pin via `AR_PINNED_PATHS`, are self-canonical with no
   English twin, and keep their Arabic copy in a `_copy.ts` beside the page (Arabic-only pages, like the
-  pinned `/ar/custom-systems`). Merging this branch is the owner's yes to widening the exception above.
+  pinned `/ar/custom-systems`). Any further `/ar` page still needs the owner's yes. Take a Search Console
+  baseline for both URLs at launch and re-check at 4 and 12 weeks.
 - Schema changes go through `/migration`: edit schema → `npm run db:generate` →
   `npm run db:migrate`. Never hand-write structural SQL, never `db:push`.
 
