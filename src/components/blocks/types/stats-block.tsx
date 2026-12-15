@@ -11,16 +11,33 @@ function splitValue(value: string): {
   prefix: string;
   numeric: number | null;
   suffix: string;
+  decimals: number;
+  grouped: boolean;
 } {
-  const match = value.match(/^([^\d-]*)(-?\d+(?:\.\d+)?)(.*)$/);
-  if (!match) return { prefix: "", numeric: null, suffix: value };
+  // Thousands separators and decimals are part of the number: "1,600" must
+  // count up to 1,600 (not 1 + ",600") and "1.5M" must end on 1.5, not round to 2.
+  const match = value.match(/^([^\d-]*)(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?)(.*)$/);
+  if (!match) {
+    return { prefix: "", numeric: null, suffix: value, decimals: 0, grouped: false };
+  }
   const [, prefix = "", numericStr = "", suffix = ""] = match;
-  return { prefix, numeric: Number(numericStr), suffix };
+  const grouped = numericStr.includes(",");
+  const plain = numericStr.replace(/,/g, "");
+  const decimals = plain.includes(".") ? (plain.split(".")[1]?.length ?? 0) : 0;
+  return { prefix, numeric: Number(plain), suffix, decimals, grouped };
+}
+
+function formatNumber(n: number, decimals: number, grouped: boolean): string {
+  const fixed = n.toFixed(decimals);
+  if (!grouped) return fixed;
+  const [int = "", frac] = fixed.split(".");
+  const withCommas = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return frac === undefined ? withCommas : `${withCommas}.${frac}`;
 }
 
 function CountUpValue({ value }: { value: string }) {
   const { elementRef, isVisible } = useScrollAnimation(0.3);
-  const { prefix, numeric, suffix } = splitValue(value);
+  const { prefix, numeric, suffix, decimals, grouped } = splitValue(value);
   // Start at the real number, not 0. The server-rendered HTML is what crawlers
   // and no-JS visitors read, and a case study whose metrics render as "0%" is
   // worse than one with no animation at all. The count-up is re-armed below,
@@ -50,19 +67,22 @@ function CountUpValue({ value }: { value: string }) {
     const target = numeric;
     function tick(now: number) {
       const progress = Math.min(1, (now - start) / duration);
-      setDisplay(Math.round(target * progress));
+      const factor = 10 ** decimals;
+      setDisplay(Math.round(target * progress * factor) / factor);
       if (progress < 1) requestAnimationFrame(tick);
     }
     const raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [isVisible, numeric]);
+  }, [isVisible, numeric, decimals]);
 
   return (
     <p
       ref={elementRef}
       className="text-3xl font-bold tracking-tight text-primary"
     >
-      {numeric === null ? value : `${prefix}${display}${suffix}`}
+      {numeric === null || typeof display === "string"
+        ? value
+        : `${prefix}${formatNumber(display, decimals, grouped)}${suffix}`}
     </p>
   );
 }
