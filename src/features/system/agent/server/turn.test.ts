@@ -263,7 +263,7 @@ describe("a plain answer", () => {
 describe("invalid model output", () => {
   test("one repair retry, then the answer is used; both calls are recorded", async () => {
     const h = harness(thread([msg("customer", "price?")]), [
-      modelReply("Sure! The price depends on the project."),
+      modelReply('{"reply": "Sure! The price'),
       json("Each project is quoted after we understand the request."),
     ]);
     const result = await run(h);
@@ -276,17 +276,47 @@ describe("invalid model output", () => {
     const repair = h.requests[1].messages;
     expect(repair.at(-2)).toEqual({
       role: "assistant",
-      content: "Sure! The price depends on the project.",
+      content: '{"reply": "Sure! The price',
     });
     expect(repair.at(-1)?.content).toContain("valid JSON");
   });
 
-  test("a wrong shape is repaired too", async () => {
+  test("plain text with no JSON is taken as the reply, with no second call", async () => {
     const h = harness(thread([msg("customer", "price?")]), [
+      modelReply("Sure! The price depends on the project."),
+    ]);
+    const result = await run(h);
+    expect(result).toMatchObject({
+      reply: "Sure! The price depends on the project.",
+      outcome: "answered",
+    });
+    expect(result.calls).toHaveLength(1);
+  });
+
+  test("near-miss shapes are read without a second call", async () => {
+    const aliased = harness(thread([msg("customer", "price?")]), [
+      modelReply('{"response":"Hi there","action":"none"}'),
+    ]);
+    const a = await run(aliased);
+    expect(a).toMatchObject({ reply: "Hi there", outcome: "answered" });
+    expect(a.calls).toHaveLength(1);
+
+    const unknown = harness(thread([msg("customer", "price?")]), [
       modelReply('{"reply":"hi","action":{"type":"delete_everything"}}'),
+    ]);
+    const b = await run(unknown);
+    expect(b).toMatchObject({ reply: "hi", outcome: "answered" });
+    expect(b.calls).toHaveLength(1);
+  });
+
+  test("a known action with bad fields is still repaired", async () => {
+    const h = harness(thread([msg("customer", "book me")]), [
+      modelReply('{"reply":"ok","action":{"type":"book"}}'),
       json("Fixed."),
     ]);
-    expect(await run(h)).toMatchObject({ reply: "Fixed.", outcome: "answered" });
+    const result = await run(h);
+    expect(result).toMatchObject({ reply: "Fixed.", outcome: "answered" });
+    expect(result.calls.map((c) => c.purpose)).toEqual(["reply", "repair"]);
   });
 
   test("an empty plain answer is invalid", async () => {
@@ -299,8 +329,8 @@ describe("invalid model output", () => {
 
   test("invalid twice gives the fixed fallback in the customer's language", async () => {
     const english = harness(thread([msg("customer", "price?")]), [
-      modelReply("nope"),
-      modelReply("still nope"),
+      modelReply("{nope"),
+      modelReply("{still nope"),
     ]);
     const en = await run(english);
     expect(en).toMatchObject({ outcome: "fallback", failure: "invalid_output" });
@@ -308,8 +338,8 @@ describe("invalid model output", () => {
     expect(en.calls).toHaveLength(2);
 
     const arabic = harness(thread([msg("customer", "بكام؟")]), [
-      modelReply("nope"),
-      modelReply("nope"),
+      modelReply("{nope"),
+      modelReply("{nope"),
     ]);
     const ar = await run(arabic);
     expect(ar.reply).toContain("سيب اسمك");
@@ -344,7 +374,7 @@ describe("repeat guard", () => {
   });
 
   test("keeps the original when the retry is invalid", async () => {
-    const h = harness(history(), [json(repeated), modelReply("not json")]);
+    const h = harness(history(), [json(repeated), modelReply("{not json")]);
     const result = await run(h);
     expect(result.reply).toBe(repeated);
     expect(result.outcome).toBe("answered");

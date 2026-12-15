@@ -145,6 +145,59 @@ export const agentReplySchema = z
   );
 export type AgentReply = z.infer<typeof agentReplySchema>;
 
+const KNOWN_ACTIONS = new Set<string>(
+  agentActionSchema.options.map((option) => option.shape.type.value),
+);
+
+/**
+ * Reads a model's answer as leniently as is safe, so a near-miss does not
+ * cost a second model call (Nemotron Ultra's first answer needed one in
+ * live tests on 2026-12-15):
+ * - `response`, `message` or `answer` stand in for a missing `reply`;
+ * - an action given as a bare string ("none") becomes `{ type }`;
+ * - an action of a type the site does not know becomes a plain answer when
+ *   there is reply text (a known action with bad fields is still repaired);
+ * - plain text with no JSON and no markup is taken as the reply itself.
+ * `reason` says why nothing could be read; it never holds message text.
+ */
+export function readAgentReply(
+  content: string,
+): { reply: AgentReply } | { reason: string } {
+  const raw = parseModelJson(content);
+  if (raw === undefined) {
+    const text = content.trim();
+    if (text && !/[{}<]/.test(text) && !text.startsWith("```")) {
+      const plain = agentReplySchema.safeParse({ reply: text });
+      if (plain.success) return { reply: plain.data };
+    }
+    return { reason: text ? "no_json" : "empty" };
+  }
+  const object = { ...(raw as Record<string, unknown>) };
+  if (typeof object.reply !== "string") {
+    const alias = ["response", "message", "answer"].find(
+      (key) => typeof object[key] === "string",
+    );
+    if (alias) object.reply = object[alias];
+  }
+  if (typeof object.action === "string") object.action = { type: object.action };
+  const action = object.action as { type?: unknown } | undefined;
+  if (
+    action &&
+    typeof action === "object" &&
+    !KNOWN_ACTIONS.has(String(action.type)) &&
+    typeof object.reply === "string" &&
+    object.reply.trim()
+  ) {
+    object.action = { type: "none" };
+  }
+  const result = agentReplySchema.safeParse(object);
+  if (result.success) return { reply: result.data };
+  const paths = [
+    ...new Set(result.error.issues.map((issue) => issue.path.join(".") || "root")),
+  ];
+  return { reason: `schema ${paths.join(",").slice(0, 120)}` };
+}
+
 export type ModelCallRecord = {
   purpose: "reply" | "repair" | "repeat";
   model: string | null;
@@ -482,14 +535,18 @@ export async function runAgentTurn(
   let parsed: AgentReply | undefined;
   try {
     const first = await ask("reply", messages);
-    parsed = agentReplySchema.safeParse(parseModelJson(first)).data;
-    if (!parsed) {
+    const read = readAgentReply(first);
+    if ("reply" in read) {
+      parsed = read.reply;
+    } else {
+      console.warn(`[agent] first answer unreadable (${read.reason}), repairing`);
       const second = await ask("repair", [
         ...messages,
         { role: "assistant", content: first.slice(0, MAX_REPLY_CHARS) },
         { role: "user", content: REPAIR_INSTRUCTION },
       ]);
-      parsed = agentReplySchema.safeParse(parseModelJson(second)).data;
+      const again = readAgentReply(second);
+      parsed = "reply" in again ? again.reply : undefined;
     }
   } catch (error) {
     const code = error instanceof OpenRouterError ? error.code : "unexpected";
