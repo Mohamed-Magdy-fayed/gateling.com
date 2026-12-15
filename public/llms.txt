@@ -1,0 +1,25 @@
+# Gateling Solutions
+
+> Gateling Solutions is a software company in Cairo, Egypt. It is the technical partner for small and mid-size businesses in Egypt and the MENA region: it builds custom business systems, automation and web apps, in Arabic and English, and owns the tech side after launch. Prices are quoted after a free first call, based on what the business needs.
+
+## Services
+
+- [Custom software development](https://gateling.com/services/custom-software-development): business management systems built around a company's own workflow
+- [Business process automation](https://gateling.com/services/business-process-automation): removing manual steps, notifications, documents and receipts
+- [AI integration](https://gateling.com/services/ai-integration): AI inside day-to-day operations
+- [Web app development](https://gateling.com/services/web-app-development)
+- [Dashboards and reporting](https://gateling.com/services/dashboards-and-reporting)
+- [System integrations](https://gateling.com/services/system-integrations): payment gateways (Paymob, Fawry, Stripe), Egyptian e-invoicing, legacy systems
+- [Digital transformation consulting](https://gateling.com/services/digital-transformation-consulting)
+- [Arabic: سيستم مخصص لشركتك](https://gateling.com/ar/custom-systems)
+
+## Work
+
+- [Case studies](https://gateling.com/work): an atelier reservation system, a play cafe, a delivery app for smaller Egyptian towns, education centres
+- [Industry solutions](https://gateling.com/solutions)
+
+## Company
+
+- [About](https://gateling.com/about)
+- [Contact](https://gateling.com/contact): info@gateling.com, +20 127 174 1743 (phone and WhatsApp)
+- [Blog](https://gateling.com/blog)

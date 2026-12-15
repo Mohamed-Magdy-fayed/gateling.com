@@ -9,7 +9,7 @@ export default {
             // the homepage owns the commercial "custom software" term.
             title: "We Build Software That Solves Real Business Problems",
             description:
-                "A founder-led studio in Cairo. We help founders and operations leads plan, design, and launch software that stays cohesive from first sketch to final deployment.",
+                "Gateling Solutions is a software company in Cairo, Egypt. We are the technical partner for small and mid-size businesses in Egypt and MENA: we build the custom system, automation or web app a business runs on, then stay on to run and improve it, so the owner doesn't have to manage the tech side.",
         },
         stats: {
             launches: {
@@ -18,7 +18,7 @@ export default {
             },
             clients: {
                 label: "Clients partnered with",
-                value: "Founders, agencies, and SME teams",
+                value: "Small and mid-size businesses",
             },
             disciplines: {
                 label: "Core disciplines",
@@ -34,32 +34,32 @@ export default {
             },
         },
         story: {
-            title: "Crafting end-to-end digital products",
+            title: "What we do",
             description:
-                "For the past few years we have partnered with founders, agencies, and engineering leaders to turn napkin sketches into stable software. Our background across UX, frontend, and backend lets us move seamlessly from strategy to shipping.",
+                "We replace paper, spreadsheets and WhatsApp threads with one system built around how the business already works, in Arabic and English. Recent work: a reservation system for a two-branch dress-rental atelier that now runs more than 1,400 reservations and EGP 1.4M in payments a year and cut admin time by 70%, a booking and callout system for a family play cafe, a delivery app for smaller Egyptian towns, and enrollment systems for education centres with 500+ students.",
         },
         mission: {
-            title: "How I help",
+            title: "Who we work with",
             description:
-                "I map user journeys, design frictionless interfaces, and build production-grade codebases that scale gracefully. Every engagement is tailored, whether you need a proof-of-concept, a polished MVP, or a redesign of an existing platform.",
+                "Owners and managers of growing businesses, such as retail shops, ateliers, cafes and restaurants, education centres and delivery services, who have outgrown their current tools and have no in-house tech team.",
         },
         vision: {
             title: "What to expect",
             description:
-                "We work in focused sprints with clear deliverables, async-friendly communication, and the flexibility to plug me into your existing team or operate as your solo build partner.",
+                "A free first call to understand how your business runs. Then a written plan and a quote based on what you actually need, a working system delivered in stages you can check, and support after launch. You can reach us by WhatsApp, email or a booked call.",
         },
         whyChooseUs: {
-            title: "Why teams hire me",
-            exceptionalSupport: "Discovery workshops that uncover the real problem before budget is committed.",
-            scalableSolutions: "Design systems and component libraries tailored to your roadmap and brand.",
-            userCentricInterface: "Full-stack builds across React, TypeScript, Node.js, and cloud-native deployments.",
-            comprehensiveToolset: "Automated QA, observability, and analytics instrumentation baked in from sprint one.",
-            costReduction: "Fractional product leadership to mentor your team and hand off with clarity.",
+            title: "Why businesses choose us",
+            exceptionalSupport: "We start from the most expensive manual step in your day, not from a feature list.",
+            scalableSolutions: "Every system is bilingual, Arabic and English, and works on a phone.",
+            userCentricInterface: "It connects to what you already use: WhatsApp, Paymob, Fawry and Egyptian e-invoicing.",
+            comprehensiveToolset: "Results are measured: hours saved, mistakes removed, money collected.",
+            costReduction: "One partner owns the tech side after launch, so you are never left with code nobody looks after.",
         },
         values: {
-            title: "How I approach every build",
+            title: "How we work",
             description:
-                "From first workshop to final deploy, I stay focused on clarity, craftsmanship, and measurable outcomes.",
+                "From the first call to the system your team uses every day, we keep it clear, careful and measurable.",
             innovation: {
                 title: "Product thinking",
                 description:
@@ -94,9 +94,9 @@ export default {
             role: "Founder & CEO, Gateling Solutions",
             bio: "Mohamed blends a product strategist's curiosity with an engineer's discipline. He has led cross-functional teams, audited legacy systems, and launched greenfield products across fintech, SaaS, and creator tooling.",
             journey: {
-                title: "My working rhythm",
+                title: "How a project runs",
                 description:
-                    "Every engagement begins with a discovery call, followed by a collaborative brief, clickable prototype, and engineering plan. Weekly reviews keep us aligned while I handle the heavy lifting across architecture, implementation, and polish.",
+                    "Every project starts with a free call, then a short written brief and a plan you can review. We build in stages with a weekly check-in, and the founder stays involved from the first call to launch and after it.",
             },
         },
         cta: {

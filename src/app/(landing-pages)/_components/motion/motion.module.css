@@ -237,12 +237,16 @@
   counter-reset: num var(--num);
 }
 
+.count::before {
+  content: attr(data-prefix);
+}
+
 .count::after {
-  content: counter(num);
+  content: counter(num) attr(data-suffix);
 }
 
 .count[data-digits="arabic"]::after {
-  content: counter(num, arabic-indic);
+  content: counter(num, arabic-indic) attr(data-suffix);
 }
 
 .tiltCells {
