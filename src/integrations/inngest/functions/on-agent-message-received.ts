@@ -16,7 +16,9 @@ export const onAgentMessageReceived = inngest.createFunction(
   {
     id: "on-agent-message-received",
     triggers: [agentMessageReceivedEvent],
-    debounce: { key: "event.data.conversationId", period: "10s" },
+    // 4 s: long enough to gather a visitor's split messages into one turn,
+    // short enough that the reply does not feel slow (10 s until 2026-12-15).
+    debounce: { key: "event.data.conversationId", period: "4s" },
     // One turn per conversation at a time: a burst that outlasts the
     // debounce must not run two model turns that answer the same messages.
     concurrency: { key: "event.data.conversationId", limit: 1 },

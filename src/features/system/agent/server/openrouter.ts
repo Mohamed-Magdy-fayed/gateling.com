@@ -14,24 +14,18 @@ import { env } from "@/env/server";
 
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 /**
- * Primary model, the same as Hermes's (the owner's local agent). A retest on
- * 2026-12-15 found the OpenRouter models the only fast ones in Hermes's chain
- * (Muse Ember about 3 s, Nemotron Ultra 4-5 s); the free NVIDIA NIM and
- * Gemini steps are left out (slow, and their free tiers are not meant for a
- * public site). Muse Ember thinks before it answers, so it needs the
- * 2000-token `MAX_TOKENS`: a 400-token cap returned empty replies.
+ * Primary model. Muse Ember (Hermes's primary) was tried first on 2026-12-15
+ * and dropped for the site: with reasoning off it refused every request
+ * (400), and with reasoning on it ran past the 12 s limit on the site's long
+ * instructions. Nemotron Ultra answered live in about 3-9 s.
  */
-export const DEFAULT_OPENROUTER_MODEL = "meta/muse-ember-1.1:free";
-/** One attempt on this model when the primary fails in a retryable way. */
-export const FALLBACK_OPENROUTER_MODEL =
-  "nvidia/nemotron-3-ultra-550b-a55b:free";
+export const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free";
 /**
- * Last free step: the model the site used before 2026-12-15, known to accept
- * this client's request (JSON format, reasoning off). On 2026-12-15 the live
- * site saw Muse Ember refuse a request at once with a non-retryable status,
- * so every free model now gets its turn before the team fallback.
+ * One attempt on this model when the primary fails in a retryable way or
+ * refuses the request: the model the site used before 2026-12-15, known to
+ * accept this client's request (JSON format, reasoning off).
  */
-export const LAST_FREE_OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
+export const FALLBACK_OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 
 /** Only free models may run: an id ending in ":free" or the free router. */
 export function isFreeModel(model: string): boolean {
@@ -164,6 +158,11 @@ async function requestOnce(
       signal: controller.signal,
     });
     const body: unknown = await response.json().catch(() => null);
+    // The limit can run out while the body is still coming (OpenRouter sends
+    // its headers early): that is a timeout, not an empty answer.
+    if (body === null && controller.signal.aborted) {
+      throw new OpenRouterError("timeout", "OpenRouter request timed out.");
+    }
     return { status: response.status, body };
   } catch (error) {
     if (controller.signal.aborted) {
@@ -333,7 +332,7 @@ async function runFreeModels(
   model: string,
 ): Promise<ChatCompletion> {
   // The configured model first (two attempts), then each later free step once.
-  const chain = [model, FALLBACK_OPENROUTER_MODEL, LAST_FREE_OPENROUTER_MODEL];
+  const chain = [model, FALLBACK_OPENROUTER_MODEL];
   const steps = chain.slice(chain.lastIndexOf(model));
   let lastError: unknown;
   for (const [index, step] of steps.entries()) {

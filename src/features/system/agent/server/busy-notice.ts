@@ -4,7 +4,7 @@ import { redisClient } from "@/integrations/redis";
 
 /**
  * A model turn still running after this long gets the busy notice. The
- * customer has already waited out the 10 s debounce, and a healthy free model
+ * customer has already waited out the 4 s debounce, and a healthy free model
  * answers in about 3-5 s, so 6 s means the model is slow or a fallback runs.
  */
 export const BUSY_NOTICE_AFTER_MS = 6_000;

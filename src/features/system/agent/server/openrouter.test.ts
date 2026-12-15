@@ -12,7 +12,6 @@ import {
   chatCompletion,
   DEFAULT_OPENROUTER_MODEL,
   FALLBACK_OPENROUTER_MODEL,
-  LAST_FREE_OPENROUTER_MODEL,
   OPENROUTER_URL,
   OpenRouterError,
   parseModelJson,
@@ -63,9 +62,8 @@ describe("chatCompletion", () => {
     const headers = calls[0].init.headers as Record<string, string>;
     expect(headers.Authorization).toBe("Bearer sk-or-test-key");
     const body = JSON.parse(String(calls[0].init.body));
-    expect(body.model).toBe("meta/muse-ember-1.1:free");
-    // Muse Ember must think first; it refuses reasoning turned off.
-    expect(body.reasoning).toBeUndefined();
+    expect(body.model).toBe("nvidia/nemotron-3-ultra-550b-a55b:free");
+    expect(body.reasoning).toEqual({ enabled: false });
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages).toEqual(messages);
   });
@@ -185,11 +183,11 @@ describe("fallback model", () => {
   const usedModels = (calls: Array<{ init: RequestInit }>) =>
     calls.map((c) => JSON.parse(String(c.init.body)).model);
 
-  test("the default is Muse Ember and the fallback is ultra", () => {
-    expect(DEFAULT_OPENROUTER_MODEL).toBe("meta/muse-ember-1.1:free");
-    expect(FALLBACK_OPENROUTER_MODEL).toBe(
+  test("the default is Nemotron Ultra and the fallback is super-vl", () => {
+    expect(DEFAULT_OPENROUTER_MODEL).toBe(
       "nvidia/nemotron-3-ultra-550b-a55b:free",
     );
+    expect(FALLBACK_OPENROUTER_MODEL).toBe("nvidia/nemotron-3.5-super-vl:free");
   });
 
   test("falls back after the primary's retry fails on 429 and reports the model used", async () => {
@@ -310,9 +308,9 @@ describe("fallback model", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  test("no fallback when the primary already is the last free model", async () => {
+  test("no fallback when the primary already is the fallback model", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    env.OPENROUTER_MODEL = LAST_FREE_OPENROUTER_MODEL;
+    env.OPENROUTER_MODEL = FALLBACK_OPENROUTER_MODEL;
     const { fetchImpl } = scripted([{ status: 429 }, { status: 429 }, ok("{}")]);
     await expect(
       chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
@@ -320,13 +318,11 @@ describe("fallback model", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  test("other models get reasoning turned off", async () => {
-    env.OPENROUTER_MODEL = "vendor/other:free";
+  test("Muse Ember keeps its reasoning; it refuses reasoning turned off", async () => {
+    env.OPENROUTER_MODEL = "meta/muse-ember-1.1:free";
     const { fetchImpl, calls } = scripted([ok("{}")]);
     await chatCompletion({ messages, fetchImpl });
-    expect(JSON.parse(String(calls[0].init.body)).reasoning).toEqual({
-      enabled: false,
-    });
+    expect(JSON.parse(String(calls[0].init.body)).reasoning).toBeUndefined();
   });
 
   test("logs OpenRouter's error text with the status", async () => {
@@ -359,21 +355,6 @@ describe("fallback model", () => {
     );
   });
 
-  test("the last free model runs when both earlier ones refuse", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const { fetchImpl, calls } = scripted([
-      { status: 400 },
-      { status: 400 },
-      ok("{}", LAST_FREE_OPENROUTER_MODEL),
-    ]);
-    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
-    expect(result.model).toBe(LAST_FREE_OPENROUTER_MODEL);
-    expect(usedModels(calls)).toEqual([
-      DEFAULT_OPENROUTER_MODEL,
-      FALLBACK_OPENROUTER_MODEL,
-      LAST_FREE_OPENROUTER_MODEL,
-    ]);
-  });
 });
 
 describe("paid last step", () => {
@@ -384,7 +365,6 @@ describe("paid last step", () => {
   test("unset, nothing paid runs when every free model fails", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const { fetchImpl, calls } = scripted([
-      { status: 429 },
       { status: 429 },
       { status: 429 },
       { status: 429 },
@@ -403,7 +383,6 @@ describe("paid last step", () => {
       { status: 429 },
       { status: 429 },
       { status: 429 },
-      { status: 429 },
       ok('{"reply":"hi"}', PAID),
     ]);
     const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
@@ -412,7 +391,6 @@ describe("paid last step", () => {
       DEFAULT_OPENROUTER_MODEL,
       DEFAULT_OPENROUTER_MODEL,
       FALLBACK_OPENROUTER_MODEL,
-      LAST_FREE_OPENROUTER_MODEL,
       PAID,
     ]);
   });
