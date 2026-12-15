@@ -7,7 +7,6 @@ import { env } from "@/env/server";
 import {
   agentOnWhatsAppMode,
   hermesPayload,
-  isB2olakCodeRequest,
   isOwnerSender,
   routeWhatsAppInbound,
   shouldForwardToHermes,
@@ -37,10 +36,7 @@ const FORWARD_TIMEOUT_MS = 10_000;
  *   came from Meta or from us); only the owner's messages are in that body;
  * - everyone else → the junk filter and limits, then the debounced in-app
  *   agent, whose replies go out through the Cloud API sender;
- * - human-owned chats → nobody;
- * - b2olak sign-in code requests ("كود بقولك", "b2olak code") → b2olak,
- *   signed with B2OLAK_FORWARD_SECRET, which replies with the code itself.
- *   With either b2olak variable unset they are routed like any other message.
+ * - human-owned chats → nobody.
  *
  * With the agent switched off for WhatsApp (setting 00026), or with no usable
  * OWNER_WHATSAPP_NUMBER (the owner could not be told apart from customers;
@@ -106,28 +102,9 @@ export const onMetaWebhookStored = inngest.createFunction(
       });
     }
 
-    const b2olakForward =
-      env.B2OLAK_CODE_WEBHOOK_URL && env.B2OLAK_FORWARD_SECRET
-        ? {
-            url: env.B2OLAK_CODE_WEBHOOK_URL,
-            secret: env.B2OLAK_FORWARD_SECRET,
-          }
-        : null;
-    const codeRequestIds = new Set(
-      b2olakForward
-        ? parsed.inbound
-            .filter((message) => isB2olakCodeRequest(message.body))
-            .map((message) => message.waMessageId)
-        : [],
-    );
-
     const routed = ingested.map((message) => ({
       ...message,
-      route: routeWhatsAppInbound({
-        ...message,
-        agentOnWhatsApp,
-        b2olakCode: codeRequestIds.has(message.waMessageId),
-      }),
+      route: routeWhatsAppInbound({ ...message, agentOnWhatsApp }),
     }));
 
     // Customer replies first: a Hermes outage (the forward throws and the
@@ -142,30 +119,6 @@ export const onMetaWebhookStored = inngest.createFunction(
       );
       console.info("[agent] whatsapp intake", { messageId, outcome });
       agentOutcomes.push(outcome);
-    }
-
-    // Sign-in codes are time-critical, so they go out before Hermes.
-    const toB2olak = new Set(
-      routed
-        .filter((message) => message.route === "b2olak")
-        .map((message) => message.waMessageId),
-    );
-    if (b2olakForward && toB2olak.size > 0) {
-      const { url, secret } = b2olakForward;
-      await step.run("forward-to-b2olak", async () => {
-        const body = JSON.stringify(hermesPayload(row.payload, toB2olak));
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-gateling-signature": signMetaWebhook(secret, body),
-          },
-          body,
-          signal: AbortSignal.timeout(FORWARD_TIMEOUT_MS),
-        });
-        if (!res.ok) throw new Error(`b2olak answered ${res.status}`);
-        return toB2olak.size;
-      });
     }
 
     const shouldForward = shouldForwardToHermes({
@@ -183,11 +136,9 @@ export const onMetaWebhookStored = inngest.createFunction(
           .map((message) => message.waMessageId),
       );
       forwarded = await step.run("forward-to-hermes", async () => {
-        // Code requests never reach Hermes, even in the legacy mode.
-        const payload =
-          agentOnWhatsApp || toB2olak.size > 0
-            ? hermesPayload(row.payload, keep)
-            : row.payload;
+        const payload = agentOnWhatsApp
+          ? hermesPayload(row.payload, keep)
+          : row.payload;
         const body = JSON.stringify(payload);
         const res = await fetch(url, {
           method: "POST",
@@ -215,7 +166,6 @@ export const onMetaWebhookStored = inngest.createFunction(
       statuses: parsed.statuses.length,
       forwarded,
       toHermes: routed.filter((message) => message.route === "hermes").length,
-      toB2olak: toB2olak.size,
       toAgent: agentOutcomes,
     };
   },

@@ -59,13 +59,6 @@ export const env = createEnv({
     // before. The token guards `/api/inbox/ai-outbound`, where Hermes reports
     // its WhatsApp replies; the site chat no longer calls Hermes.
     HERMES_WEBHOOK_URL: z.url().optional(),
-    // b2olak sign-in codes. Customers who message "كود بقولك" or
-    // "b2olak code" to the WhatsApp number are forwarded to b2olak, which
-    // replies with their code; nothing else is. Both must be set, or those
-    // messages are routed like any other. The secret is shared with b2olak
-    // (its own WHATSAPP_FORWARD_SECRET) and signs each forwarded body.
-    B2OLAK_CODE_WEBHOOK_URL: z.url().optional(),
-    B2OLAK_FORWARD_SECRET: z.string().min(32).optional(),
     HERMES_WEB_CHAT_TOKEN: z.string().min(1).optional(),
     // The owner's own WhatsApp number (international, e.g. 201xxxxxxxxx).
     // Routes their messages to Hermes and receives booking alerts. Unset, no

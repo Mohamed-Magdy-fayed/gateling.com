@@ -8,57 +8,23 @@
  *   took the chat over (`owner = human`): then nobody answers automatically.
  * - With the agent switched off for WhatsApp (setting 00026), every AI-owned
  *   message goes to Hermes, as before increment 4.
- * - A b2olak sign-in code request goes to b2olak, whoever owns the chat, so
- *   a customer always gets their code.
  * - A message already stored (a Meta retry) goes nowhere.
  */
 
-export type InboundRoute = "hermes" | "agent" | "b2olak" | "none";
+export type InboundRoute = "hermes" | "agent" | "none";
 
 export type InboundRouteInput = {
   inserted: boolean;
   fromOwner: boolean;
   conversationOwner: "ai" | "human";
   agentOnWhatsApp: boolean;
-  /** A b2olak code request, with forwarding to b2olak configured. */
-  b2olakCode?: boolean;
 };
 
 export function routeWhatsAppInbound(input: InboundRouteInput): InboundRoute {
   if (!input.inserted) return "none";
-  if (input.b2olakCode) return "b2olak";
   if (input.conversationOwner === "human") return "none";
   if (input.fromOwner || !input.agentOnWhatsApp) return "hermes";
   return "agent";
-}
-
-/**
- * The phrases b2olak's sign-in page prefills. Keep in step with
- * `packages/validators/src/whatsapp-code.ts` in the b2olak repo.
- */
-const B2OLAK_CODE_PHRASES = [
-  "كود بقولك",
-  "بقولك كود",
-  "b2olak code",
-  "ba2olak code",
-];
-
-function normaliseText(value: string): string {
-  return value
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-const NORMALISED_B2OLAK_PHRASES = B2OLAK_CODE_PHRASES.map(normaliseText);
-
-/** True when a message asks b2olak for a sign-in code. */
-export function isB2olakCodeRequest(body: string): boolean {
-  const text = normaliseText(body);
-  return NORMALISED_B2OLAK_PHRASES.some((phrase) => text.startsWith(phrase));
 }
 
 /** Digits only, without a leading international `00`. */
@@ -143,8 +109,7 @@ function idOf(value: unknown): string | null {
 }
 
 /**
- * A Meta delivery cut down to the given messages, for Hermes or b2olak:
- * only the messages routed to it (with
+ * The Meta delivery Hermes receives: only the messages routed to it (with
  * their senders' contact entries), so a customer's message in the same
  * delivery as the owner's never reaches the personal agent. When nothing
  * needs removing, the original object is returned unchanged. Delivery
