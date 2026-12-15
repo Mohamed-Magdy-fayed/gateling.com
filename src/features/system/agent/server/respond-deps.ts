@@ -14,6 +14,7 @@ import {
   getAgentLimits,
   reserveModelCall,
 } from "../lib/limits";
+import { BUSY_NOTICE_AFTER_MS, claimBusyNotice } from "./busy-notice";
 import type { AgentConversation, RespondDeps } from "./respond";
 import { storeAgentReply } from "./store-reply";
 import { runAgentTurn } from "./turn";
@@ -52,6 +53,8 @@ export const respondDeps: RespondDeps = {
   reserve: reserveModelCall,
   claimNotice: claimLimitNotice,
   runTurn: runAgentTurn,
+  claimBusyNotice,
+  busyNoticeAfterMs: BUSY_NOTICE_AFTER_MS,
   chargeExtra: chargeExtraModelCalls,
   storeReply: storeAgentReply,
   now: () => new Date(),

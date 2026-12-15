@@ -37,6 +37,22 @@ export const OVER_BUDGET: Texts = {
   ar: "مش هقدر أرد على أسئلة تانية في الشات ده النهارده. سيب اسمك وإيه اللي محتاجه والفريق هيرد عليك في خلال 24 ساعة.",
 };
 
+/**
+ * Sent once when a model turn runs long (see `performAgentTurn`), so the
+ * customer knows a reply is still coming. The agent's own turn ignores it:
+ * `isBusyNotice` drops it from the thread the model reads.
+ */
+export const BUSY: Texts = {
+  en: "We're a little busy right now, so my reply may take a few moments. Thanks for waiting!",
+  ar: "إحنا مشغولين شوية دلوقتي، فممكن ردي يتأخر لحظات. شكراً على صبرك!",
+};
+
+/** True for a stored busy notice, in either language. */
+export function isBusyNotice(body: string): boolean {
+  const text = body.trim();
+  return text === BUSY.en || text === BUSY.ar;
+}
+
 export const NEEDS_PHONE: Texts = {
   en: "To book it, please type your WhatsApp number here in the chat.",
   ar: "عشان أحجزلك، اكتب رقم الواتساب بتاعك هنا في الشات.",

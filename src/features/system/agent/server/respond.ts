@@ -2,7 +2,13 @@ import type {
   AgentLimits,
   ModelCallDecision,
 } from "../lib/limits";
-import { detectLocale, OVER_BUDGET, pick } from "../lib/replies";
+import {
+  type AgentLocale,
+  BUSY,
+  detectLocale,
+  OVER_BUDGET,
+  pick,
+} from "../lib/replies";
 import type { AgentTurnResult } from "./turn";
 
 /**
@@ -51,6 +57,13 @@ export type RespondDeps = {
   ) => Promise<ModelCallDecision>;
   claimNotice: (senderId: string, now: Date) => Promise<boolean>;
   runTurn: (input: { conversationId: string }) => Promise<AgentTurnResult>;
+  /**
+   * True when this chat may get a busy notice now; false when one went out
+   * recently (or the check is down). Makes the notice safe across retries.
+   */
+  claimBusyNotice: (conversationId: string) => Promise<boolean>;
+  /** How long a model turn may run before the busy notice; 0 turns it off. */
+  busyNoticeAfterMs: number;
   chargeExtra: (senderId: string, count: number, now: Date) => Promise<void>;
   storeReply: (
     conversationId: string,
@@ -121,7 +134,12 @@ export async function performAgentTurn(
     return { replied: true, kind: "notice", extraCalls: 0 };
   }
 
-  const result = await deps.runTurn({ conversationId });
+  const result = await runTurnWithBusyNotice(
+    conversationId,
+    decision.channel,
+    detectLocale(conversation.lastCustomerText ?? ""),
+    deps,
+  );
   // One call was reserved up front; a repair retry or a second call is charged now.
   const extraCalls = Math.max(0, result.calls.length - 1);
   await deps.chargeExtra(decision.senderId, extraCalls, deps.now());
@@ -131,4 +149,41 @@ export async function performAgentTurn(
   }
   await deps.storeReply(conversationId, result.reply, decision.channel);
   return { replied: true, kind: "turn", extraCalls };
+}
+
+/**
+ * Runs the model turn. When it is still running after `busyNoticeAfterMs`
+ * (a slow or busy free model, or a fallback), the customer gets the fixed
+ * busy notice once, then the real reply when it is ready. A failed notice
+ * never fails the turn.
+ */
+async function runTurnWithBusyNotice(
+  conversationId: string,
+  channel: "whatsapp" | "web",
+  locale: AgentLocale,
+  deps: RespondDeps,
+): Promise<AgentTurnResult> {
+  const turn = deps.runTurn({ conversationId });
+  if (deps.busyNoticeAfterMs <= 0) return turn;
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<"slow">((resolve) => {
+    timer = setTimeout(() => resolve("slow"), deps.busyNoticeAfterMs);
+  });
+  try {
+    const first = await Promise.race([turn, slow]);
+    if (first === "slow") {
+      try {
+        if (await deps.claimBusyNotice(conversationId)) {
+          await deps.storeReply(conversationId, pick(BUSY, locale), channel);
+          console.info("[agent] busy notice sent", { conversationId });
+        }
+      } catch (error) {
+        console.error("[agent] busy notice failed", error);
+      }
+    }
+    return await turn;
+  } finally {
+    clearTimeout(timer);
+  }
 }

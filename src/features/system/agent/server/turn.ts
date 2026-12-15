@@ -47,6 +47,7 @@ import {
   detectLocale,
   FALLBACK,
   INVALID_PHONE,
+  isBusyNotice,
   NEEDS_PHONE,
   NO_OPEN_SLOTS,
   type OfferedDayText,
@@ -421,10 +422,18 @@ export async function runAgentTurn(
   input: { conversationId: string },
   deps: TurnDeps = defaultDeps,
 ): Promise<AgentTurnResult> {
-  const thread = await deps.loadThread(input.conversationId);
-  if (!thread) {
+  const loaded = await deps.loadThread(input.conversationId);
+  if (!loaded) {
     return { reply: null, outcome: "conversation_not_found", calls: [] };
   }
+  // A busy notice is not a reply: the model never reads it, and a retried
+  // turn still sees the customer's message as the last one.
+  const thread: Thread = {
+    ...loaded,
+    messages: loaded.messages.filter(
+      (message) => !(message.sender === "ai" && isBusyNotice(message.body)),
+    ),
+  };
   const customerMessages = thread.messages.filter(
     (message) => message.sender === "customer",
   );

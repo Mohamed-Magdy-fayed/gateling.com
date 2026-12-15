@@ -30,7 +30,11 @@ export const FALLBACK_OPENROUTER_MODEL =
 export function isFreeModel(model: string): boolean {
   return model.endsWith(":free") || model === "openrouter/free";
 }
-export const OPENROUTER_TIMEOUT_MS = 20_000;
+/**
+ * Per request. Short on purpose: a healthy free model answers in about 3-5 s,
+ * so a request still open at 12 s is better handed to the next model.
+ */
+export const OPENROUTER_TIMEOUT_MS = 12_000;
 const RETRY_DELAY_MS = 800;
 /** Keep at 2000 or more: Muse Ember spends hundreds of tokens thinking first. */
 const MAX_TOKENS = 2000;
@@ -263,15 +267,33 @@ export async function chatCompletion(
   };
 
   try {
+    return await runFreeModels(ctx, model);
+  } catch (error) {
+    // The paid last step: off unless OPENROUTER_PAID_FALLBACK_MODEL is set.
+    // It runs only when every free model failed in a retryable way, which
+    // includes the free daily cap (429), so customers still get an answer.
+    const paid = env.OPENROUTER_PAID_FALLBACK_MODEL;
+    if (!paid || !isFallbackWorthy(error)) throw error;
+    console.warn(`[agent] openrouter paid fallback to ${paid} (${reason(error)})`);
+    return runModel(ctx, paid, 1);
+  }
+}
+
+const reason = (error: OpenRouterError) =>
+  error.code === "http" ? `http ${error.status ?? "error"}` : error.code;
+
+async function runFreeModels(
+  ctx: Requester,
+  model: string,
+): Promise<ChatCompletion> {
+  try {
     return await runModel(ctx, model, 2);
   } catch (error) {
     if (model === FALLBACK_OPENROUTER_MODEL || !isFallbackWorthy(error)) {
       throw error;
     }
-    const reason =
-      error.code === "http" ? `http ${error.status ?? "error"}` : error.code;
     console.warn(
-      `[agent] openrouter fallback to ${FALLBACK_OPENROUTER_MODEL} (${reason})`,
+      `[agent] openrouter fallback to ${FALLBACK_OPENROUTER_MODEL} (${reason(error)})`,
     );
     return runModel(ctx, FALLBACK_OPENROUTER_MODEL, 1);
   }

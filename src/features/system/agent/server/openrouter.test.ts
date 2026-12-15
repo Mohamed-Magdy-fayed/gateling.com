@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 const env = vi.hoisted(() => ({
   OPENROUTER_API_KEY: "sk-or-test-key" as string | undefined,
   OPENROUTER_MODEL: undefined as string | undefined,
+  OPENROUTER_PAID_FALLBACK_MODEL: undefined as string | undefined,
   BASE_URL: "https://gateling.test",
 }));
 vi.mock("@/env/server", () => ({ env }));
@@ -42,6 +43,7 @@ const messages = [{ role: "user" as const, content: "hello" }];
 beforeEach(() => {
   env.OPENROUTER_API_KEY = "sk-or-test-key";
   env.OPENROUTER_MODEL = undefined;
+  env.OPENROUTER_PAID_FALLBACK_MODEL = undefined;
   vi.restoreAllMocks();
 });
 
@@ -281,6 +283,61 @@ describe("fallback model", () => {
       chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
     ).rejects.toMatchObject({ code: "http", status: 429 });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("paid last step", () => {
+  const PAID = "z-ai/glm-5.3-flash";
+  const usedModels = (calls: Array<{ init: RequestInit }>) =>
+    calls.map((c) => JSON.parse(String(c.init.body)).model);
+
+  test("unset, nothing paid runs when every free model fails", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { fetchImpl, calls } = scripted([
+      { status: 429 },
+      { status: 429 },
+      { status: 429 },
+      ok("{}", PAID),
+    ]);
+    await expect(
+      chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
+    ).rejects.toMatchObject({ code: "http", status: 429 });
+    expect(usedModels(calls)).not.toContain(PAID);
+  });
+
+  test("set, it runs once after both free models fail at the daily cap", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    env.OPENROUTER_PAID_FALLBACK_MODEL = PAID;
+    const { fetchImpl, calls } = scripted([
+      { status: 429 },
+      { status: 429 },
+      { status: 429 },
+      ok('{"reply":"hi"}', PAID),
+    ]);
+    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    expect(result.model).toBe(PAID);
+    expect(usedModels(calls)).toEqual([
+      DEFAULT_OPENROUTER_MODEL,
+      DEFAULT_OPENROUTER_MODEL,
+      FALLBACK_OPENROUTER_MODEL,
+      PAID,
+    ]);
+  });
+
+  test("set, it is not used while a free model answers", async () => {
+    env.OPENROUTER_PAID_FALLBACK_MODEL = PAID;
+    const { fetchImpl, calls } = scripted([ok("{}")]);
+    await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    expect(usedModels(calls)).toEqual([DEFAULT_OPENROUTER_MODEL]);
+  });
+
+  test("set, a 401 still stops at once", async () => {
+    env.OPENROUTER_PAID_FALLBACK_MODEL = PAID;
+    const { fetchImpl } = scripted([{ status: 401 }, ok("{}", PAID)]);
+    await expect(
+      chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
+    ).rejects.toMatchObject({ code: "http", status: 401 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
 
