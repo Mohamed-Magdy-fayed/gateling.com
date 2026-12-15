@@ -257,6 +257,39 @@ describe("fallback model", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  test("the fallback gets its own, longer timeout", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const hang = (init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("aborted", "AbortError")),
+        );
+      });
+    let n = 0;
+    const fetchImpl = vi.fn((_url: string | URL | Request, init?: RequestInit) => {
+      n += 1;
+      if (n === 1) return hang(init);
+      // The fallback answers after the primary's timeout but within its own.
+      return new Promise<Response>((resolve) =>
+        setTimeout(
+          () =>
+            resolve(
+              new Response(JSON.stringify(ok("{}", FALLBACK_OPENROUTER_MODEL).body)),
+            ),
+          30,
+        ),
+      );
+    }) as unknown as typeof fetch;
+    const result = await chatCompletion({
+      messages,
+      fetchImpl,
+      timeoutMs: 10,
+      fallbackTimeoutMs: 200,
+    });
+    expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
+    expect(result.attempts).toBe(2);
+  });
+
   test("falls back on a network error", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const { fetchImpl } = scripted([

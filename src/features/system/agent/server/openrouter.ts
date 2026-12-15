@@ -35,6 +35,11 @@ export function isFreeModel(model: string): boolean {
  * so a request still open at 12 s is better handed to the next model.
  */
 export const OPENROUTER_TIMEOUT_MS = 12_000;
+/**
+ * The fallback and the paid step get longer: they are the last chance, and a
+ * 2026-12-15 test saw Nemotron Ultra take up to 21 s on one of three calls.
+ */
+export const FALLBACK_TIMEOUT_MS = 20_000;
 const RETRY_DELAY_MS = 800;
 /** Keep at 2000 or more: Muse Ember spends hundreds of tokens thinking first. */
 const MAX_TOKENS = 2000;
@@ -77,6 +82,8 @@ type ChatOptions = {
   /** Injected in tests so retries do not wait. */
   retryDelayMs?: number;
   timeoutMs?: number;
+  /** For the fallback and paid steps; defaults to `FALLBACK_TIMEOUT_MS`. */
+  fallbackTimeoutMs?: number;
 };
 
 const responseSchema = z.object({
@@ -151,6 +158,7 @@ type Requester = {
   apiKey: string;
   messages: ChatMessage[];
   timeoutMs: number;
+  fallbackTimeoutMs: number;
   retryDelayMs: number;
   /** HTTP requests made so far, across the primary and the fallback. */
   requests: number;
@@ -262,6 +270,8 @@ export async function chatCompletion(
     apiKey,
     messages: options.messages,
     timeoutMs: options.timeoutMs ?? OPENROUTER_TIMEOUT_MS,
+    fallbackTimeoutMs:
+      options.fallbackTimeoutMs ?? options.timeoutMs ?? FALLBACK_TIMEOUT_MS,
     retryDelayMs: options.retryDelayMs ?? RETRY_DELAY_MS,
     requests: 0,
   };
@@ -275,6 +285,7 @@ export async function chatCompletion(
     const paid = env.OPENROUTER_PAID_FALLBACK_MODEL;
     if (!paid || !isFallbackWorthy(error)) throw error;
     console.warn(`[agent] openrouter paid fallback to ${paid} (${reason(error)})`);
+    ctx.timeoutMs = ctx.fallbackTimeoutMs;
     return runModel(ctx, paid, 1);
   }
 }
@@ -295,6 +306,8 @@ async function runFreeModels(
     console.warn(
       `[agent] openrouter fallback to ${FALLBACK_OPENROUTER_MODEL} (${reason(error)})`,
     );
+    // Same context, so `attempts` keeps counting every request.
+    ctx.timeoutMs = ctx.fallbackTimeoutMs;
     return runModel(ctx, FALLBACK_OPENROUTER_MODEL, 1);
   }
 }
