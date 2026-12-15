@@ -15,31 +15,27 @@
  * not exist and is deliberately absent.
  *
  * The site presents only as Gateling: no founder-personal profile is linked
- * anywhere. LinkedIn is the company page, set through
- * `NEXT_PUBLIC_LINKEDIN_COMPANY_URL`; until it is set the link is hidden.
+ * anywhere. LinkedIn is the company page. All six profiles were checked to
+ * resolve on 2026-12-15.
  */
 
-import { env } from "@/env/client";
 import { BUSINESS_WHATSAPP_NUMBER } from "@/lib/phone";
 
 /**
- * Company LinkedIn page, or undefined until configured. Only a
- * `linkedin.com/company/...` URL is accepted, so a personal `/in/` profile can
- * not be wired in by mistake.
+ * Company LinkedIn page, checked 2026-12-15 (Gateling, IT Services and IT
+ * Consulting). The old `NEXT_PUBLIC_LINKEDIN_COMPANY_URL` pointed at the page's
+ * former address (`/company/gateling-solutions`), so it is no longer read.
  */
-const linkedinCompanyUrl = (() => {
-  const url = env.NEXT_PUBLIC_LINKEDIN_COMPANY_URL;
-  return url && /^https:\/\/([a-z]+\.)?linkedin\.com\/company\//i.test(url)
-    ? url
-    : undefined;
-})();
+const linkedinCompanyUrl = "https://www.linkedin.com/company/gateling";
 
 /** Profiles belonging to the company itself. Safe for Organization `sameAs`. */
 export const COMPANY_SOCIALS = {
   facebook: "https://www.facebook.com/GatelingSolutions/",
   instagram: "https://www.instagram.com/gatelingsolutions/",
   youtube: "https://www.youtube.com/@gatelingsolutions",
-  tiktok: "https://www.tiktok.com/@gateling_solutions",
+  // Renamed from @gateling_solutions, which no longer resolves (checked 2026-12-15).
+  tiktok: "https://www.tiktok.com/@gateling.com",
+  x: "https://x.com/gateling",
   linkedin: linkedinCompanyUrl,
 } as const;
 
@@ -65,5 +61,6 @@ export const COMPANY_SAME_AS: readonly string[] = [
   COMPANY_SOCIALS.youtube,
   COMPANY_SOCIALS.instagram,
   COMPANY_SOCIALS.tiktok,
-  ...(COMPANY_SOCIALS.linkedin ? [COMPANY_SOCIALS.linkedin] : []),
+  COMPANY_SOCIALS.x,
+  COMPANY_SOCIALS.linkedin,
 ];

@@ -56,6 +56,19 @@ function InstagramIcon({ className }: { className?: string }) {
   );
 }
 
+function XIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
+    </svg>
+  );
+}
+
 function TiktokIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -76,8 +89,7 @@ function TiktokIcon({ className }: { className?: string }) {
 //
 // The old values were wrong. `youtube.com/@mohamedfayed` returned 404, and
 // Facebook/Instagram pointed at the founder's personal accounts while company
-// pages existed. LinkedIn is the company page and is hidden until
-// NEXT_PUBLIC_LINKEDIN_COMPANY_URL is set; no personal profile is linked.
+// pages existed. LinkedIn is the company page; no personal profile is linked.
 const socialLinks: {
   name: string;
   href: string | undefined;
@@ -88,6 +100,7 @@ const socialLinks: {
   { name: "LinkedIn", href: COMPANY.linkedin, icon: LinkedinIcon },
   { name: "Instagram", href: COMPANY.instagram, icon: InstagramIcon },
   { name: "TikTok", href: COMPANY.tiktok, icon: TiktokIcon },
+  { name: "X", href: COMPANY.x, icon: XIcon },
 ];
 
 export async function PublicFooter() {
