@@ -39,6 +39,7 @@ export const COMPANY_SOCIALS = {
   facebook: "https://www.facebook.com/GatelingSolutions/",
   instagram: "https://www.instagram.com/gatelingsolutions/",
   youtube: "https://www.youtube.com/@gatelingsolutions",
+  tiktok: "https://www.tiktok.com/@gateling_solutions",
   linkedin: linkedinCompanyUrl,
 } as const;
 
@@ -63,5 +64,6 @@ export const COMPANY_SAME_AS: readonly string[] = [
   COMPANY_SOCIALS.facebook,
   COMPANY_SOCIALS.youtube,
   COMPANY_SOCIALS.instagram,
+  COMPANY_SOCIALS.tiktok,
   ...(COMPANY_SOCIALS.linkedin ? [COMPANY_SOCIALS.linkedin] : []),
 ];
