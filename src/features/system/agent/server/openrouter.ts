@@ -5,62 +5,34 @@ import { z } from "zod";
 import { env } from "@/env/server";
 
 /**
- * A plain `fetch` client for the customer agent's model chain. Every provider
- * speaks the OpenAI-compatible chat endpoint, so one request shape and one
- * response field cover them all. No SDK.
+ * A plain `fetch` client for OpenRouter's OpenAI-compatible chat endpoint.
+ * No SDK: one request shape, one response field we read.
  *
- * The chain is the one Hermes (the owner's local agent) uses, set up on
- * 2026-12-14: a free OpenRouter primary, then free OpenRouter, NVIDIA NIM and
- * Google Gemini models in order. Hermes's last step, a paid OpenRouter model,
- * is left out on purpose: this agent only runs free models. A step whose
- * provider key is not set is skipped.
- *
- * Logging rule: never an API key, never message text. Only the provider, the
- * model, the status and lengths.
+ * Logging rule: never the API key, never message text. Only the model, the
+ * status and lengths.
  */
 
-export type ModelProvider = "openrouter" | "nvidia" | "gemini";
-export type ModelStep = { provider: ModelProvider; model: string };
-
-export const PROVIDER_URLS: Record<ModelProvider, string> = {
-  openrouter: "https://openrouter.ai/api/v1/chat/completions",
-  nvidia: "https://integrate.api.nvidia.com/v1/chat/completions",
-  gemini:
-    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-};
-export const OPENROUTER_URL = PROVIDER_URLS.openrouter;
-
+export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 /**
- * Primary model, the same as Hermes's. Earlier history: Lightning ignored
- * customers' corrections, so super-vl replaced it; both are now superseded by
- * the Hermes chain.
+ * Primary model, the same as Hermes's (the owner's local agent). A retest on
+ * 2026-12-15 found the OpenRouter models the only fast ones in Hermes's chain
+ * (Muse Ember about 3 s, Nemotron Ultra 4-5 s); the free NVIDIA NIM and
+ * Gemini steps are left out (slow, and their free tiers are not meant for a
+ * public site). Muse Ember thinks before it answers, so it needs the
+ * 2000-token `MAX_TOKENS`: a 400-token cap returned empty replies.
  */
 export const DEFAULT_OPENROUTER_MODEL = "meta/muse-ember-1.1:free";
+/** One attempt on this model when the primary fails in a retryable way. */
+export const FALLBACK_OPENROUTER_MODEL =
+  "nvidia/nemotron-3-ultra-550b-a55b:free";
 
-/** Tried in order, one attempt each, when the primary fails. */
-export const FALLBACK_CHAIN: readonly ModelStep[] = [
-  { provider: "openrouter", model: "nvidia/nemotron-3-ultra-550b-a55b:free" },
-  { provider: "nvidia", model: "moonshotai/kimi-k3.1-pro" },
-  { provider: "nvidia", model: "stepfun-ai/step-5-preview" },
-  { provider: "nvidia", model: "minimaxai/minimax-m3.1-flash" },
-  { provider: "gemini", model: "gemini-3.8-flash" },
-];
-/** The first fallback, kept as a name for logs and tests. */
-export const FALLBACK_OPENROUTER_MODEL = FALLBACK_CHAIN[0].model;
-
-/** Only free OpenRouter models may run: an id ending in ":free" or the free router. */
+/** Only free models may run: an id ending in ":free" or the free router. */
 export function isFreeModel(model: string): boolean {
   return model.endsWith(":free") || model === "openrouter/free";
 }
 export const OPENROUTER_TIMEOUT_MS = 20_000;
-/**
- * The whole chain, retries included, stays inside this budget so one turn
- * cannot hold the Inngest step for minutes. A step that would get less than
- * `MIN_STEP_MS` is not started.
- */
-export const CHAIN_BUDGET_MS = 60_000;
-const MIN_STEP_MS = 3_000;
 const RETRY_DELAY_MS = 800;
+/** Keep at 2000 or more: Muse Ember spends hundreds of tokens thinking first. */
 const MAX_TOKENS = 2000;
 
 export type ChatMessage = {
@@ -75,7 +47,6 @@ export type OpenRouterErrorCode =
   | "http"
   | "empty";
 
-/** A failed model call, from any provider in the chain. */
 export class OpenRouterError extends Error {
   constructor(
     readonly code: OpenRouterErrorCode,
@@ -91,7 +62,7 @@ export type ChatCompletion = {
   content: string;
   /** The model that actually answered (the free router picks one). */
   model: string | null;
-  /** HTTP requests made across the whole chain: 2 when the first was retried. */
+  /** HTTP requests made: 2 when the first one was retried. */
   attempts: number;
 };
 
@@ -101,10 +72,7 @@ type ChatOptions = {
   fetchImpl?: typeof fetch;
   /** Injected in tests so retries do not wait. */
   retryDelayMs?: number;
-  /** Per-request timeout. */
   timeoutMs?: number;
-  /** Whole-chain budget; injected in tests. */
-  budgetMs?: number;
 };
 
 const responseSchema = z.object({
@@ -125,102 +93,45 @@ const responseSchema = z.object({
 });
 
 const isRetryable = (status: number) => status === 429 || status >= 500;
-/** A key the provider refuses: no other model on that provider will work. */
-const isKeyRefused = (status: number) => status === 401 || status === 403;
 const sleep = (ms: number) =>
   ms > 0 ? new Promise<void>((resolve) => setTimeout(resolve, ms)) : undefined;
 
-function providerKey(provider: ModelProvider): string | undefined {
-  switch (provider) {
-    case "openrouter":
-      return env.OPENROUTER_API_KEY;
-    case "nvidia":
-      return env.NVIDIA_API_KEY;
-    case "gemini":
-      return env.GOOGLE_API_KEY;
-  }
-}
-
-/**
- * The steps this deployment can run: the primary (OPENROUTER_MODEL when it is
- * free, else the default), then the fallbacks, without steps whose provider
- * key is unset and without a repeat of the primary.
- */
-export function buildModelChain(): ModelStep[] {
-  const configured = env.OPENROUTER_MODEL ?? DEFAULT_OPENROUTER_MODEL;
-  if (!isFreeModel(configured)) {
-    console.warn(
-      "[agent] OPENROUTER_MODEL is not a free model; using the default",
-    );
-  }
-  const primary: ModelStep = {
-    provider: "openrouter",
-    model: isFreeModel(configured) ? configured : DEFAULT_OPENROUTER_MODEL,
-  };
-  const steps = [
-    primary,
-    ...FALLBACK_CHAIN.filter(
-      (step) =>
-        !(step.provider === primary.provider && step.model === primary.model),
-    ),
-  ];
-  return steps.filter((step) => Boolean(providerKey(step.provider)));
-}
-
-function requestBody(step: ModelStep, messages: ChatMessage[]) {
-  const base = {
-    model: step.model,
-    messages,
-    temperature: 0.4,
-    max_tokens: MAX_TOKENS,
-  };
-  if (step.provider !== "openrouter") return base;
-  return {
-    ...base,
-    response_format: { type: "json_object" },
-    // Reasoning models (Nemotron included) spend the whole token budget
-    // thinking even at effort "low" and return empty content
-    // (finish "length"). A chat reply needs no reasoning: turn it off.
-    reasoning: { enabled: false },
-  };
-}
-
-function requestHeaders(step: ModelStep, apiKey: string) {
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${apiKey}`,
-    "Content-Type": "application/json",
-  };
-  if (step.provider === "openrouter") {
-    headers["HTTP-Referer"] = env.BASE_URL;
-    headers["X-Title"] = "Gateling";
-  }
-  return headers;
-}
-
 async function requestOnce(
   fetchImpl: typeof fetch,
-  step: ModelStep,
   apiKey: string,
+  model: string,
   messages: ChatMessage[],
   timeoutMs: number,
 ): Promise<{ status: number; body: unknown }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetchImpl(PROVIDER_URLS[step.provider], {
+    const response = await fetchImpl(OPENROUTER_URL, {
       method: "POST",
-      headers: requestHeaders(step, apiKey),
-      body: JSON.stringify(requestBody(step, messages)),
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": env.BASE_URL,
+        "X-Title": "Gateling",
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        response_format: { type: "json_object" },
+        temperature: 0.4,
+        max_tokens: MAX_TOKENS,
+        // Reasoning models (Nemotron included) spend the whole token budget
+        // thinking even at effort "low" and return empty content
+        // (finish "length"). A chat reply needs no reasoning: turn it off.
+        reasoning: { enabled: false },
+      }),
       signal: controller.signal,
     });
     const body: unknown = await response.json().catch(() => null);
     return { status: response.status, body };
   } catch (error) {
     if (controller.signal.aborted) {
-      throw new OpenRouterError(
-        "timeout",
-        `${step.provider} request timed out.`,
-      );
+      throw new OpenRouterError("timeout", "OpenRouter request timed out.");
     }
     throw new OpenRouterError(
       "network",
@@ -233,36 +144,33 @@ async function requestOnce(
 
 type Requester = {
   fetchImpl: typeof fetch;
+  apiKey: string;
   messages: ChatMessage[];
   timeoutMs: number;
   retryDelayMs: number;
-  deadline: number;
-  /** HTTP requests made so far, across the whole chain. */
+  /** HTTP requests made so far, across the primary and the fallback. */
   requests: number;
 };
 
-const remaining = (ctx: Requester) => ctx.deadline - Date.now();
-
 /**
- * Runs one step: up to `maxAttempts` requests, retrying after a short pause
+ * Runs one model: up to `maxAttempts` requests, retrying after a short pause
  * on HTTP 429 or 5xx (including a 200 whose body carries such an error code)
  * and on empty content. Timeouts and network errors are not retried here:
  * they already used the time budget.
  */
-async function runStep(
+async function runModel(
   ctx: Requester,
-  step: ModelStep,
-  apiKey: string,
+  model: string,
   maxAttempts: number,
 ): Promise<ChatCompletion> {
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     ctx.requests += 1;
     const { status, body } = await requestOnce(
       ctx.fetchImpl,
-      step,
-      apiKey,
+      ctx.apiKey,
+      model,
       ctx.messages,
-      Math.min(ctx.timeoutMs, Math.max(remaining(ctx), 1)),
+      ctx.timeoutMs,
     );
     const parsed = responseSchema.safeParse(body);
     const bodyCode = parsed.success ? parsed.data.error?.code : undefined;
@@ -276,20 +184,16 @@ async function runStep(
         : parsed.success && parsed.data.error
           ? (bodyStatus ?? 502)
           : null;
-    const canRetry =
-      attempt < maxAttempts && remaining(ctx) >= MIN_STEP_MS + ctx.retryDelayMs;
 
     if (failedStatus !== null) {
-      if (canRetry && isRetryable(failedStatus)) {
-        console.warn(
-          `[agent] ${step.provider} ${failedStatus}, retrying once`,
-        );
+      if (attempt < maxAttempts && isRetryable(failedStatus)) {
+        console.warn(`[agent] openrouter ${failedStatus}, retrying once`);
         await sleep(ctx.retryDelayMs);
         continue;
       }
       throw new OpenRouterError(
         "http",
-        `${step.provider} answered ${failedStatus}.`,
+        `OpenRouter answered ${failedStatus}.`,
         failedStatus,
       );
     }
@@ -301,80 +205,76 @@ async function runStep(
       const finish = parsed.success
         ? (parsed.data.choices?.[0]?.finish_reason ?? "none")
         : "unparsed";
-      const routed = parsed.success
-        ? (parsed.data.model ?? "unknown")
-        : "unknown";
+      const routed = parsed.success ? (parsed.data.model ?? "unknown") : "unknown";
       console.warn(
-        `[agent] ${step.provider} empty content (model ${routed}, finish ${finish}, attempt ${attempt})`,
+        `[agent] openrouter empty content (model ${routed}, finish ${finish}, attempt ${attempt})`,
       );
-      if (canRetry) continue;
-      throw new OpenRouterError("empty", `${step.provider} returned no content.`);
+      if (attempt < maxAttempts) continue;
+      throw new OpenRouterError("empty", "OpenRouter returned no content.");
     }
     return {
       content,
-      model: parsed.success ? (parsed.data.model ?? step.model) : step.model,
+      model: parsed.success ? (parsed.data.model ?? model) : model,
       attempts: ctx.requests,
     };
   }
   // Unreachable: the loop returns or throws on its last pass.
-  throw new OpenRouterError("http", `${step.provider} request failed.`);
+  throw new OpenRouterError("http", "OpenRouter request failed.");
 }
 
-const describeFailure = (error: OpenRouterError) =>
-  error.code === "http" ? `http ${error.status ?? "error"}` : error.code;
+/** Worth trying the fallback model: the primary may be busy or down. */
+function isFallbackWorthy(error: unknown): error is OpenRouterError {
+  if (!(error instanceof OpenRouterError)) return false;
+  if (error.code === "http") return isRetryable(error.status ?? 0);
+  return (
+    error.code === "timeout" || error.code === "network" || error.code === "empty"
+  );
+}
 
 /**
- * One chat completion from the model chain. The primary gets two attempts
- * (retried on 429/5xx or empty content); every later step gets one. Any
- * failure moves on to the next step, except that a refused key (401/403)
- * also skips that provider's remaining steps. The chain stops when the time
- * budget runs out, and the last error is thrown. `model` in the result is
- * the model that actually answered.
+ * One chat completion on the primary model (retried once on 429/5xx or empty
+ * content). When that still fails in a retryable way (429, 5xx, timeout,
+ * network error, empty content), one single attempt is made on the fallback
+ * model before the error is thrown. `model` in the result is the model that
+ * actually answered.
  */
 export async function chatCompletion(
   options: ChatOptions,
 ): Promise<ChatCompletion> {
-  const chain = buildModelChain();
-  if (chain.length === 0) {
+  const apiKey = env.OPENROUTER_API_KEY;
+  if (!apiKey) {
     throw new OpenRouterError(
       "not_configured",
-      "No model provider key is set.",
+      "OPENROUTER_API_KEY is not set.",
     );
   }
+  const configured = env.OPENROUTER_MODEL ?? DEFAULT_OPENROUTER_MODEL;
+  if (!isFreeModel(configured)) {
+    console.warn("[agent] OPENROUTER_MODEL is not a free model; using the default");
+  }
+  const model = isFreeModel(configured) ? configured : DEFAULT_OPENROUTER_MODEL;
   const ctx: Requester = {
     fetchImpl: options.fetchImpl ?? fetch,
+    apiKey,
     messages: options.messages,
     timeoutMs: options.timeoutMs ?? OPENROUTER_TIMEOUT_MS,
     retryDelayMs: options.retryDelayMs ?? RETRY_DELAY_MS,
-    deadline: Date.now() + (options.budgetMs ?? CHAIN_BUDGET_MS),
     requests: 0,
   };
 
-  const refused = new Set<ModelProvider>();
-  let lastError: OpenRouterError | undefined;
-  for (const [index, step] of chain.entries()) {
-    const apiKey = providerKey(step.provider);
-    if (!apiKey || refused.has(step.provider)) continue;
-    if (index > 0) {
-      if (remaining(ctx) < MIN_STEP_MS) break;
-      console.warn(
-        `[agent] model fallback to ${step.provider}/${step.model} (${lastError ? describeFailure(lastError) : "skipped"})`,
-      );
+  try {
+    return await runModel(ctx, model, 2);
+  } catch (error) {
+    if (model === FALLBACK_OPENROUTER_MODEL || !isFallbackWorthy(error)) {
+      throw error;
     }
-    try {
-      return await runStep(ctx, step, apiKey, index === 0 ? 2 : 1);
-    } catch (error) {
-      if (!(error instanceof OpenRouterError)) throw error;
-      lastError = error;
-      if (error.code === "http" && isKeyRefused(error.status ?? 0)) {
-        refused.add(step.provider);
-      }
-    }
+    const reason =
+      error.code === "http" ? `http ${error.status ?? "error"}` : error.code;
+    console.warn(
+      `[agent] openrouter fallback to ${FALLBACK_OPENROUTER_MODEL} (${reason})`,
+    );
+    return runModel(ctx, FALLBACK_OPENROUTER_MODEL, 1);
   }
-  throw (
-    lastError ??
-    new OpenRouterError("not_configured", "No model provider key is usable.")
-  );
 }
 
 const FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
