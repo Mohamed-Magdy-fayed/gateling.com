@@ -18,7 +18,7 @@ import { AboutValuesSection } from "./_components/values-section";
 export const metadata: Metadata = buildMetadata({
     title: "About — Custom Software Specialists in Egypt & MENA",
     description:
-        "Learn about Gateling Solutions — meet Mohamed Magdy, Founder & CEO. Discover the story, values, and vision behind our founder-led software engineering studio.",
+        "Gateling Solutions is a software company in Cairo, Egypt. We build custom systems, automation and web apps for small and mid-size businesses in Egypt and MENA, and own the tech side after launch.",
     path: "/about",
 });
 

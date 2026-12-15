@@ -31,14 +31,16 @@ function StatValue({ value: raw }: { value: string }) {
   return (
     <>
       <span className="sr-only">{value}</span>
-      <span aria-hidden>
-        {parsed.prefix}
-        <span
-          className={styles.count}
-          style={cssVars({ "--to": parsed.target })}
-        />
-        {parsed.suffix}
-      </span>
+      {/* Prefix and suffix are drawn by CSS (data attributes), not as text, so
+          a crawler or AI reader sees the sr-only value once ("10+"), not
+          "10+ +" from the visible copy as well. */}
+      <span
+        aria-hidden
+        className={styles.count}
+        data-prefix={parsed.prefix}
+        data-suffix={parsed.suffix}
+        style={cssVars({ "--to": parsed.target })}
+      />
     </>
   );
 }
