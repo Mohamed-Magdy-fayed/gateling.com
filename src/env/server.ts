@@ -75,9 +75,13 @@ export const env = createEnv({
 
     // The in-app customer agent (features/system/agent, ADR-0013). Unset, it
     // answers with its fixed fallback reply. The model defaults to
-    // the free nvidia/nemotron-3.5-super-vl:free (fallback: nemotron-3-ultra-550b-a55b:free); non-free ids are refused.
+    // the free meta/muse-ember-1.1:free (fallback: nemotron-3-ultra-550b-a55b:free); non-free ids are refused.
     OPENROUTER_API_KEY: z.string().min(1).optional(),
     OPENROUTER_MODEL: z.string().min(1).optional(),
+    // Optional paid last step (ADR-0013 addendum 2026-12-15), tried once only
+    // when every free model failed, e.g. at the free daily cap. Unset = free
+    // only. Spends OpenRouter credit, so set it only with the owner's yes.
+    OPENROUTER_PAID_FALLBACK_MODEL: z.string().min(1).optional(),
 
     NODE_ENV: z
       .enum(["development", "test", "production"])

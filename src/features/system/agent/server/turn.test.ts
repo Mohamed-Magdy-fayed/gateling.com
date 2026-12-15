@@ -36,6 +36,7 @@ import {
   type ListedSlots,
 } from "@/features/system/bookings/server/bot-service";
 
+import { BUSY } from "../lib/replies";
 import { chatCompletion } from "./openrouter";
 import { buildSystemPrompt } from "./prompt";
 import {
@@ -228,6 +229,25 @@ describe("a plain answer", () => {
       calls: [],
     });
     expect(h.fetchImpl).not.toHaveBeenCalled();
+  });
+
+  test("a busy notice is not a reply: the model never sees it and the turn still answers", async () => {
+    const h = harness(
+      thread([
+        msg("customer", "hi", 10),
+        msg("ai", "Welcome!", 9),
+        msg("customer", "do you build mobile apps?", 2),
+        msg("ai", BUSY.en, 1),
+      ]),
+      [json("Yes, we do.")],
+    );
+    expect(await run(h)).toMatchObject({ reply: "Yes, we do.", outcome: "answered" });
+    const [, ...history] = h.requests[0].messages;
+    expect(history).toEqual([
+      { role: "user", content: "hi" },
+      { role: "assistant", content: "Welcome!" },
+      { role: "user", content: "do you build mobile apps?" },
+    ]);
   });
 
   test("an unknown conversation is reported, not thrown", async () => {

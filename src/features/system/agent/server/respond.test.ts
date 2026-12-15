@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 
-import { OVER_BUDGET } from "../lib/replies";
+import { BUSY, OVER_BUDGET } from "../lib/replies";
 import {
   type AgentConversation,
   decideAgentTurn,
@@ -55,6 +55,8 @@ function setup(
     })),
     claimNotice: vi.fn(async () => true),
     runTurn: vi.fn(async () => turnResult()),
+    claimBusyNotice: vi.fn(async () => true),
+    busyNoticeAfterMs: 0,
     chargeExtra: vi.fn(async () => undefined),
     storeReply: vi.fn(async () => undefined),
     now: () => NOW,
@@ -235,5 +237,84 @@ describe("performAgentTurn", () => {
       deps,
     );
     expect(deps.storeReply).toHaveBeenCalledWith("conv-1", OVER_BUDGET.en, "web");
+  });
+});
+
+describe("busy notice", () => {
+  const slowTurn = (ms: number, over: Partial<AgentTurnResult> = {}) =>
+    vi.fn(
+      () =>
+        new Promise<AgentTurnResult>((resolve) =>
+          setTimeout(() => resolve(turnResult(over)), ms),
+        ),
+    );
+  const decision = {
+    action: "turn" as const,
+    senderId: "201001234567",
+    channel: "whatsapp" as const,
+  };
+  const arabic = { ...whatsapp, lastCustomerText: "عايز موقع لشركتي" };
+
+  test("a slow turn sends the busy notice first, then the reply", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const deps = setup(arabic, {
+      runTurn: slowTurn(40),
+      busyNoticeAfterMs: 5,
+    });
+    const outcome = await performAgentTurn("conv-1", decision, deps);
+    expect(outcome).toEqual({ replied: true, kind: "turn", extraCalls: 0 });
+    expect(deps.claimBusyNotice).toHaveBeenCalledWith("conv-1");
+    expect(deps.storeReply).toHaveBeenCalledTimes(2);
+    expect(deps.storeReply).toHaveBeenNthCalledWith(1, "conv-1", BUSY.ar, "whatsapp");
+    expect(deps.storeReply).toHaveBeenNthCalledWith(2, "conv-1", "Sure!", "whatsapp");
+    info.mockRestore();
+  });
+
+  test("a fast turn sends no notice", async () => {
+    const deps = setup(whatsapp, { busyNoticeAfterMs: 1_000 });
+    await performAgentTurn("conv-1", decision, deps);
+    expect(deps.claimBusyNotice).not.toHaveBeenCalled();
+    expect(deps.storeReply).toHaveBeenCalledTimes(1);
+  });
+
+  test("no second notice while one went out recently", async () => {
+    const deps = setup(whatsapp, {
+      runTurn: slowTurn(40),
+      busyNoticeAfterMs: 5,
+      claimBusyNotice: vi.fn(async () => false),
+    });
+    await performAgentTurn("conv-1", decision, deps);
+    expect(deps.storeReply).toHaveBeenCalledTimes(1);
+    expect(deps.storeReply).toHaveBeenCalledWith("conv-1", "Sure!", "whatsapp");
+  });
+
+  test("a failed notice does not fail the turn", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const storeReply = vi
+      .fn(async (_id: string, _body: string, _channel: "whatsapp" | "web") =>
+        undefined,
+      )
+      .mockRejectedValueOnce(new Error("db down"));
+    const deps = setup(whatsapp, {
+      runTurn: slowTurn(40),
+      busyNoticeAfterMs: 5,
+      storeReply,
+    });
+    const outcome = await performAgentTurn("conv-1", decision, deps);
+    expect(outcome).toMatchObject({ replied: true, kind: "turn" });
+    expect(storeReply).toHaveBeenLastCalledWith("conv-1", "Sure!", "whatsapp");
+    error.mockRestore();
+  });
+
+  test("a slow turn that sends nothing still only sent the notice", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const deps = setup(whatsapp, {
+      runTurn: slowTurn(40, { reply: null, outcome: "no_reply" }),
+      busyNoticeAfterMs: 5,
+    });
+    const outcome = await performAgentTurn("conv-1", decision, deps);
+    expect(outcome).toEqual({ replied: false, reason: "no_reply" });
+    expect(deps.storeReply).toHaveBeenCalledTimes(1);
+    expect(deps.storeReply).toHaveBeenCalledWith("conv-1", BUSY.en, "whatsapp");
   });
 });

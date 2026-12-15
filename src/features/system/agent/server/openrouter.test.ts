@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 const env = vi.hoisted(() => ({
   OPENROUTER_API_KEY: "sk-or-test-key" as string | undefined,
   OPENROUTER_MODEL: undefined as string | undefined,
+  OPENROUTER_PAID_FALLBACK_MODEL: undefined as string | undefined,
   BASE_URL: "https://gateling.test",
 }));
 vi.mock("@/env/server", () => ({ env }));
@@ -42,6 +43,7 @@ const messages = [{ role: "user" as const, content: "hello" }];
 beforeEach(() => {
   env.OPENROUTER_API_KEY = "sk-or-test-key";
   env.OPENROUTER_MODEL = undefined;
+  env.OPENROUTER_PAID_FALLBACK_MODEL = undefined;
   vi.restoreAllMocks();
 });
 
@@ -60,7 +62,7 @@ describe("chatCompletion", () => {
     const headers = calls[0].init.headers as Record<string, string>;
     expect(headers.Authorization).toBe("Bearer sk-or-test-key");
     const body = JSON.parse(String(calls[0].init.body));
-    expect(body.model).toBe("nvidia/nemotron-3.5-super-vl:free");
+    expect(body.model).toBe("meta/muse-ember-1.1:free");
     expect(body.reasoning).toEqual({ enabled: false });
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages).toEqual(messages);
@@ -181,8 +183,8 @@ describe("fallback model", () => {
   const usedModels = (calls: Array<{ init: RequestInit }>) =>
     calls.map((c) => JSON.parse(String(c.init.body)).model);
 
-  test("the default is super-vl and the fallback is ultra", () => {
-    expect(DEFAULT_OPENROUTER_MODEL).toBe("nvidia/nemotron-3.5-super-vl:free");
+  test("the default is Muse Ember and the fallback is ultra", () => {
+    expect(DEFAULT_OPENROUTER_MODEL).toBe("meta/muse-ember-1.1:free");
     expect(FALLBACK_OPENROUTER_MODEL).toBe(
       "nvidia/nemotron-3-ultra-550b-a55b:free",
     );
@@ -255,6 +257,39 @@ describe("fallback model", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  test("the fallback gets its own, longer timeout", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const hang = (init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("aborted", "AbortError")),
+        );
+      });
+    let n = 0;
+    const fetchImpl = vi.fn((_url: string | URL | Request, init?: RequestInit) => {
+      n += 1;
+      if (n === 1) return hang(init);
+      // The fallback answers after the primary's timeout but within its own.
+      return new Promise<Response>((resolve) =>
+        setTimeout(
+          () =>
+            resolve(
+              new Response(JSON.stringify(ok("{}", FALLBACK_OPENROUTER_MODEL).body)),
+            ),
+          30,
+        ),
+      );
+    }) as unknown as typeof fetch;
+    const result = await chatCompletion({
+      messages,
+      fetchImpl,
+      timeoutMs: 10,
+      fallbackTimeoutMs: 200,
+    });
+    expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
+    expect(result.attempts).toBe(2);
+  });
+
   test("falls back on a network error", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const { fetchImpl } = scripted([
@@ -281,6 +316,61 @@ describe("fallback model", () => {
       chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
     ).rejects.toMatchObject({ code: "http", status: 429 });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("paid last step", () => {
+  const PAID = "z-ai/glm-5.3-flash";
+  const usedModels = (calls: Array<{ init: RequestInit }>) =>
+    calls.map((c) => JSON.parse(String(c.init.body)).model);
+
+  test("unset, nothing paid runs when every free model fails", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { fetchImpl, calls } = scripted([
+      { status: 429 },
+      { status: 429 },
+      { status: 429 },
+      ok("{}", PAID),
+    ]);
+    await expect(
+      chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
+    ).rejects.toMatchObject({ code: "http", status: 429 });
+    expect(usedModels(calls)).not.toContain(PAID);
+  });
+
+  test("set, it runs once after both free models fail at the daily cap", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    env.OPENROUTER_PAID_FALLBACK_MODEL = PAID;
+    const { fetchImpl, calls } = scripted([
+      { status: 429 },
+      { status: 429 },
+      { status: 429 },
+      ok('{"reply":"hi"}', PAID),
+    ]);
+    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    expect(result.model).toBe(PAID);
+    expect(usedModels(calls)).toEqual([
+      DEFAULT_OPENROUTER_MODEL,
+      DEFAULT_OPENROUTER_MODEL,
+      FALLBACK_OPENROUTER_MODEL,
+      PAID,
+    ]);
+  });
+
+  test("set, it is not used while a free model answers", async () => {
+    env.OPENROUTER_PAID_FALLBACK_MODEL = PAID;
+    const { fetchImpl, calls } = scripted([ok("{}")]);
+    await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    expect(usedModels(calls)).toEqual([DEFAULT_OPENROUTER_MODEL]);
+  });
+
+  test("set, a 401 still stops at once", async () => {
+    env.OPENROUTER_PAID_FALLBACK_MODEL = PAID;
+    const { fetchImpl } = scripted([{ status: 401 }, ok("{}", PAID)]);
+    await expect(
+      chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
+    ).rejects.toMatchObject({ code: "http", status: 401 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
 

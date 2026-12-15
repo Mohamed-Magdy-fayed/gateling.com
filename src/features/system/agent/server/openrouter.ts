@@ -14,10 +14,14 @@ import { env } from "@/env/server";
 
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 /**
- * Primary model. Lightning ignored customers' corrections and repeated its
- * previous summary, so the agent uses super-vl (reasoning off).
+ * Primary model, the same as Hermes's (the owner's local agent). A retest on
+ * 2026-12-15 found the OpenRouter models the only fast ones in Hermes's chain
+ * (Muse Ember about 3 s, Nemotron Ultra 4-5 s); the free NVIDIA NIM and
+ * Gemini steps are left out (slow, and their free tiers are not meant for a
+ * public site). Muse Ember thinks before it answers, so it needs the
+ * 2000-token `MAX_TOKENS`: a 400-token cap returned empty replies.
  */
-export const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
+export const DEFAULT_OPENROUTER_MODEL = "meta/muse-ember-1.1:free";
 /** One attempt on this model when the primary fails in a retryable way. */
 export const FALLBACK_OPENROUTER_MODEL =
   "nvidia/nemotron-3-ultra-550b-a55b:free";
@@ -26,8 +30,18 @@ export const FALLBACK_OPENROUTER_MODEL =
 export function isFreeModel(model: string): boolean {
   return model.endsWith(":free") || model === "openrouter/free";
 }
-export const OPENROUTER_TIMEOUT_MS = 20_000;
+/**
+ * Per request. Short on purpose: a healthy free model answers in about 3-5 s,
+ * so a request still open at 12 s is better handed to the next model.
+ */
+export const OPENROUTER_TIMEOUT_MS = 12_000;
+/**
+ * The fallback and the paid step get longer: they are the last chance, and a
+ * 2026-12-15 test saw Nemotron Ultra take up to 21 s on one of three calls.
+ */
+export const FALLBACK_TIMEOUT_MS = 20_000;
 const RETRY_DELAY_MS = 800;
+/** Keep at 2000 or more: Muse Ember spends hundreds of tokens thinking first. */
 const MAX_TOKENS = 2000;
 
 export type ChatMessage = {
@@ -68,6 +82,8 @@ type ChatOptions = {
   /** Injected in tests so retries do not wait. */
   retryDelayMs?: number;
   timeoutMs?: number;
+  /** For the fallback and paid steps; defaults to `FALLBACK_TIMEOUT_MS`. */
+  fallbackTimeoutMs?: number;
 };
 
 const responseSchema = z.object({
@@ -142,6 +158,7 @@ type Requester = {
   apiKey: string;
   messages: ChatMessage[];
   timeoutMs: number;
+  fallbackTimeoutMs: number;
   retryDelayMs: number;
   /** HTTP requests made so far, across the primary and the fallback. */
   requests: number;
@@ -253,21 +270,44 @@ export async function chatCompletion(
     apiKey,
     messages: options.messages,
     timeoutMs: options.timeoutMs ?? OPENROUTER_TIMEOUT_MS,
+    fallbackTimeoutMs:
+      options.fallbackTimeoutMs ?? options.timeoutMs ?? FALLBACK_TIMEOUT_MS,
     retryDelayMs: options.retryDelayMs ?? RETRY_DELAY_MS,
     requests: 0,
   };
 
+  try {
+    return await runFreeModels(ctx, model);
+  } catch (error) {
+    // The paid last step: off unless OPENROUTER_PAID_FALLBACK_MODEL is set.
+    // It runs only when every free model failed in a retryable way, which
+    // includes the free daily cap (429), so customers still get an answer.
+    const paid = env.OPENROUTER_PAID_FALLBACK_MODEL;
+    if (!paid || !isFallbackWorthy(error)) throw error;
+    console.warn(`[agent] openrouter paid fallback to ${paid} (${reason(error)})`);
+    ctx.timeoutMs = ctx.fallbackTimeoutMs;
+    return runModel(ctx, paid, 1);
+  }
+}
+
+const reason = (error: OpenRouterError) =>
+  error.code === "http" ? `http ${error.status ?? "error"}` : error.code;
+
+async function runFreeModels(
+  ctx: Requester,
+  model: string,
+): Promise<ChatCompletion> {
   try {
     return await runModel(ctx, model, 2);
   } catch (error) {
     if (model === FALLBACK_OPENROUTER_MODEL || !isFallbackWorthy(error)) {
       throw error;
     }
-    const reason =
-      error.code === "http" ? `http ${error.status ?? "error"}` : error.code;
     console.warn(
-      `[agent] openrouter fallback to ${FALLBACK_OPENROUTER_MODEL} (${reason})`,
+      `[agent] openrouter fallback to ${FALLBACK_OPENROUTER_MODEL} (${reason(error)})`,
     );
+    // Same context, so `attempts` keeps counting every request.
+    ctx.timeoutMs = ctx.fallbackTimeoutMs;
     return runModel(ctx, FALLBACK_OPENROUTER_MODEL, 1);
   }
 }
