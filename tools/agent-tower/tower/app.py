@@ -5,11 +5,11 @@ Run:  python -m uvicorn tower.app:app --host 127.0.0.1 --port 8787
 """
 import os, sys, time, uuid, contextlib
 from fastapi import FastAPI, Header, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from .pipeline import Tower
-from . import config, vectors
+from . import config, monitor, vectors
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 state = {}
@@ -56,3 +56,18 @@ async def reset(authorization: str = Header(default="")):
     from .access import Access
     t.access, t.vaults, t.tool_cache = Access(), {}, {}
     return {"ok": True}
+
+
+def _is_admin(authorization):
+    return config.keys().get(authorization.removeprefix("Bearer ").strip()) == "admin"
+
+@app.get("/monitor")
+async def monitor_page():
+    """The monitor page. It holds no data itself; it asks /monitor/api with the admin key."""
+    return FileResponse(os.path.join(os.path.dirname(__file__), "monitor.html"), headers={"Cache-Control": "no-store"})
+
+@app.get("/monitor/api")
+async def monitor_api(after: int = 0, authorization: str = Header(default="")):
+    if not _is_admin(authorization):
+        return JSONResponse({"error": "admin key needed"}, status_code=403)
+    return monitor.snapshot(after)

@@ -1,7 +1,7 @@
 """The tower: one request passes through every layer in order, and each layer records what it did."""
 import hashlib, json, re, time
 from opentelemetry import trace as ot
-from . import access as access_mod, input_filter, pii, prompt, router, evals, config, vectors
+from . import access as access_mod, input_filter, pii, prompt, router, evals, config, vectors, monitor
 from .obs import tracer, LayerLog
 
 AR = re.compile(r"[؀-ۿ]")
@@ -53,7 +53,16 @@ class Tower:
         return text, "ok", False
 
     async def handle(self, api_key, sender, messages, test_options=None):
-        log = LayerLog()
+        mon = monitor.begin()
+        try:
+            return await self._handle(mon, api_key, sender, messages, test_options)
+        except Exception as e:
+            monitor.finish(mon, stopped_at="error", error=type(e).__name__)
+            raise
+
+    async def _handle(self, mon, api_key, sender, messages, test_options):
+        log = LayerLog(on_add=lambda entry: monitor.step(mon, entry))
+        log.mon = mon
         t_start = time.perf_counter()
         with tracer.start_as_current_span("turn") as root:
             trace_id = format(root.get_span_context().trace_id, "032x")
@@ -107,6 +116,7 @@ class Tower:
                     await self._answer(log, result, system, masked_msgs, masked_user, user_turns, role, sid, contract, info, found, user_text)
 
             # 11 EVALS
+            monitor.doing(mon, "checking the reply (evals)")
             with tracer.start_as_current_span("evals") as s:
                 checks, reply, action = evals.checks(user_text, result["content"] or "", contract, role, result.get("foreign_pii_removed", 0))
                 judged = None
@@ -116,11 +126,16 @@ class Tower:
                 passed = all(checks.values()) and (judged is None or (judged.get("score") or 0) >= 3)
                 log.add("evals", s, status="pass" if passed else "fail", checks=checks, judge=judged)
             # 12 OBSERVABILITY
+            evals_status = log.layers[-1]["status"]
             total_ms = round((time.perf_counter() - t_start) * 1000)
             with tracer.start_as_current_span("observability") as s:
                 log.add("observability", s, status="traced", trace_id=trace_id, total_ms=total_ms, spans=len(log.layers) + 2,
                         model_calls=result["model_calls"], tokens=result["usage"], stopped_at=result["stop"])
             root.set_attribute("tower.total_ms", total_ms)
+        monitor.finish(mon, trace_id=trace_id, role=role, sender=hashlib.sha256(str(sid).encode()).hexdigest()[:8] if sid else None,
+                       message=result.get("masked_user") or next((l.get("model_sees") for l in log.layers if l["layer"] == "pii_mask"), None),
+                       reply=reply, action=action, answered_by=result.get("answered_by"), stopped_at=result["stop"] or "model",
+                       model_calls=result["model_calls"], tokens=dict(result["usage"]), evals=evals_status, total_ms=total_ms)
         return {"content": result["content"], "layers": log.layers, "trace_id": trace_id, "usage": result["usage"],
                 "model": result.get("answered_by"), "total_ms": total_ms, "reply_text": reply}
 
@@ -173,6 +188,7 @@ class Tower:
             final = None
             while steps < 4:
                 steps += 1
+                monitor.doing(log.mon, f"agent step {steps}: waiting for the {group} models")
                 with tracer.start_as_current_span("model") as ms:
                     msg, meta = await router.complete(group, convo, tools or None, result["broken"], json_mode=contract)
                     result["model_calls"] += len([a for a in meta["attempts"]])
@@ -191,6 +207,7 @@ class Tower:
                             args = json.loads(tc["function"]["arguments"] or "{}")
                         except Exception:
                             args = {}
+                        monitor.doing(log.mon, f"agent step {steps}: calling tool {name}")
                         with tracer.start_as_current_span("mcp.call") as cs:
                             out, status, cached = await self.call_tool(name, args, allowed)
                             cs.set_attribute("tower.tool", name)

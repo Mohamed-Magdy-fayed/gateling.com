@@ -38,11 +38,15 @@ def _clean(v):
 
 class LayerLog:
     """Collects what each layer did for one request, and mirrors it onto the span."""
-    def __init__(self):
+    def __init__(self, on_add=None):
         self.layers = []
+        self.on_add = on_add
     def add(self, layer, span, **facts):
         facts = {k: v for k, v in facts.items() if v is not None}
-        self.layers.append({"layer": layer, **facts})
+        entry = {"layer": layer, **facts}
+        self.layers.append(entry)
+        if self.on_add:
+            self.on_add(entry)
         for k, v in facts.items():
             span.set_attribute(f"tower.{k}", _clean(v))
 

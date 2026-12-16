@@ -21,6 +21,14 @@ python -m uvicorn tower.app:app --host 127.0.0.1 --port 8787
 In a second window: `python run_cases.py` (set `TOWER_SITE_KEY` and `TOWER_ADMIN_KEY` to the same secrets).
 Results go to `results/` (raw JSON and a per-layer summary), traces to `data/traces.jsonl`.
 
+## Monitor
+
+With the tower running, open http://127.0.0.1:8787/monitor and paste the admin key from `TOWER_KEYS`.
+Every request shows up as it runs: what it is doing now, then each layer's result (open a layer for its
+details), the masked message, the reply, model calls and time. The top bar counts today's requests,
+model calls against the 1,000 free a day, cache hits, blocked messages and failed evals. Finished
+requests are kept in `data/requests.jsonl` (masked message only), so they survive a restart.
+
 Useful settings: `TOWER_MODEL_MODE=standin` (no network, checks plumbing), `TOWER_EMBED=hashed`
 (no model download), `TOWER_PG_URL` (Postgres with pgvector instead of SQLite), `TOWER_JUDGE=0`.
 
