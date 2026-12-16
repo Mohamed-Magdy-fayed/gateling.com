@@ -8,6 +8,7 @@ import solutionsIndexAr from "@/app/(landing-pages)/solutions/_translations/solu
 import deliverySolutionsAr from "@/app/(landing-pages)/solutions/delivery/_translations/delivery-ar";
 import workAr from "@/app/(landing-pages)/work/_translations/work-ar";
 import authAr from "@/features/core/auth/translations/auth-ar";
+import agentMonitorAr from "@/features/system/agent-monitor/translations/agent-monitor-ar";
 import discoveryAr from "@/features/system/discovery/translations/discovery-ar";
 import inboxAr from "@/features/system/inbox/translations/inbox-ar";
 import opsAr from "@/features/system/ops/translations/ops-ar";
@@ -214,8 +215,7 @@ export default {
     funnelRecent: dt("+{count} الأسبوع ده", {}),
     funnelNo: dt("{count} رفضوا", {}),
     funnelWeakest: "أضعف خطوة",
-    funnelEmpty:
-      "لسه مفيش موافقات متعلَّمة. علّم عليها في صفحة كل عميل أول بأول.",
+    funnelEmpty: "لسه مفيش موافقات متعلَّمة. علّم عليها في صفحة كل عميل أول بأول.",
     funnelOpenPipeline: "افتح البايبلاين",
 
     demosTitle: "العروض القادمة",
@@ -541,6 +541,7 @@ export default {
     navBookings: "الحجوزات",
     navSubscribers: "المشتركون",
     navChats: "المحادثات",
+    navAiMonitor: "مراقبة الذكاء الاصطناعي",
     navUsers: "المستخدمون",
     navBranches: "الفروع",
     navSettings: "الإعدادات",
@@ -558,6 +559,7 @@ export default {
     breadcrumbBookings: "الحجوزات",
     breadcrumbSubscribers: "المشتركون",
     breadcrumbChats: "المحادثات",
+    breadcrumbAiMonitor: "مراقبة الذكاء الاصطناعي",
     breadcrumbUsers: "المستخدمون",
     breadcrumbBranches: "الفروع",
     breadcrumbSettings: "الإعدادات",
@@ -706,6 +708,9 @@ export default {
     settingName00026: "الوكيل الذكي يرد على واتساب",
     settingDesc00026:
       "عند التفعيل، يرد الوكيل الذكي على العملاء الذين يراسلون رقم واتساب الخاص بالعمل. عند الإيقاف، تُحوَّل رسائلهم إلى Hermes بدلًا من ذلك. رقمك الشخصي يذهب دائمًا إلى Hermes.",
+    settingName00027: 'مهلة رسالة "ما زلت أعمل" (بالثواني)',
+    settingDesc00027:
+      'عدد الثواني التي يأخذها الذكاء الاصطناعي في الرد قبل أن تصل للعميل رسالة "ما زلت أعمل على طلبك". ارفعها إذا كانت الرسالة تصل قبل الرد مباشرة؛ 0 يوقفها.',
     settingsSecretSet: "محفوظ (مخفي)",
     settingsSecretNotSet: "غير محدد",
     settingsSecretPlaceholder: "الصق قيمة جديدة لاستبدال القيمة المحفوظة",
@@ -1301,6 +1306,7 @@ export default {
   ...aboutAr,
   ...discoveryAr,
   ...opsAr,
+  ...agentMonitorAr,
   ...salesAr,
   ...inboxAr,
 } as const satisfies LanguageMessages;

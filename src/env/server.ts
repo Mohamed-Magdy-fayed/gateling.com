@@ -88,6 +88,9 @@ export const env = createEnv({
     // When it fails or is unreachable, the agent falls back to OpenRouter.
     AGENT_TOWER_URL: z.url().optional(),
     AGENT_TOWER_KEY: z.string().min(1).optional(),
+    // Admin key of the same tower, used only by the AI monitor page (/ai-monitor)
+    // to read the tower's /monitor/api. Unset = the page says it is not set up.
+    AGENT_TOWER_ADMIN_KEY: z.string().min(1).optional(),
 
     NODE_ENV: z
       .enum(["development", "test", "production"])
