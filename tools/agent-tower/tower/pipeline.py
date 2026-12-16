@@ -111,7 +111,7 @@ class Tower:
                 checks, reply, action = evals.checks(user_text, result["content"] or "", contract, role, result.get("foreign_pii_removed", 0))
                 judged = None
                 if config.JUDGE and result.get("answered_by"):
-                    judged = await evals.judge(result.get("masked_user", user_text), reply, result.get("docs", []), result.get("tool_results", []), result["answered_by"])
+                    judged = await evals.judge(result.get("masked_user", user_text), reply, result.get("docs", []) + prompt.kept_facts(system), result.get("tool_results", []), result["answered_by"])
                     result["model_calls"] += 1
                 passed = all(checks.values()) and (judged is None or (judged.get("score") or 0) >= 3)
                 log.add("evals", s, status="pass" if passed else "fail", checks=checks, judge=judged)
@@ -160,7 +160,7 @@ class Tower:
         mcp_log = log.layers[-1]
         with tracer.start_as_current_span("system_prompt") as s:
             user_lang = "Arabic" if re.search(r"[\u0600-\u06FF]", user_text) else "English"
-            full = prompt.build(slim_system, used, bool(tools), user_lang)
+            full = prompt.build(slim_system, used, bool(tools), user_lang, role)
             before = len(system) // 4 if system else 0
             log.add("system_prompt", s, status="slimmed" if removed else "kept", removed_sections=removed,
                     approx_tokens_before=before, approx_tokens_after=len(full) // 4)
@@ -200,7 +200,11 @@ class Tower:
                     continue
                 final = msg["content"]
                 break
-            log.add("agent", agent_span, status="answered" if final else "no answer", steps=steps, tool_calls=tool_calls_made)
+            repair = None
+            if final and contract:
+                final, repair = evals.ensure_contract(final)
+            log.add("agent", agent_span, status="answered" if final else "no answer", steps=steps, tool_calls=tool_calls_made,
+                    contract_repair=repair)
         mcp_log["calls"] = tool_calls_made
         with tracer.start_as_current_span("model") as s:
             log.add("model", s, status=f"answered by {result.get('answered_by')}" if final else "all models failed",

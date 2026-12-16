@@ -108,6 +108,9 @@ def redact_foreign(text, vault, allow_all=False):
     for r in sorted(_find(text), key=lambda r: -r.start):
         if r.entity_type in {"PHONE", "NATIONAL_ID", "EMAIL_ADDRESS", "CREDIT_CARD", "IBAN_CODE"}:
             value = text[r.start:r.end]
+            # Gateling's own public addresses (info@gateling.com in "Contact and hours") are not personal data.
+            if r.entity_type == "EMAIL_ADDRESS" and value.strip().lower().endswith("@gateling.com"):
+                continue
             if value not in own:
                 text = text[:r.start] + "[removed]" + text[r.end:]
                 redacted += 1

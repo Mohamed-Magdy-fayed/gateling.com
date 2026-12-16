@@ -35,7 +35,7 @@ def short(layer):
     elif name == "mcp":
         extra = [l.get("hidden_by_role") and "hidden " + ",".join(l["hidden_by_role"]), l.get("calls") and "called " + ",".join(c["tool"] + (" (tool cache)" if c["tool_cache_hit"] else "") for c in l["calls"])]
     elif name == "agent":
-        extra = [l.get("steps") and f"{l['steps']} steps"]
+        extra = [l.get("steps") and f"{l['steps']} steps", l.get("contract_repair") and "repaired: " + l["contract_repair"]]
     elif name == "model":
         calls = l.get("calls") or []
         fails = [a for c in calls for a in c["attempts"] if not a["ok"]]
