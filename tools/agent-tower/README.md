@@ -29,6 +29,12 @@ details), the masked message, the reply, model calls and time. The top bar count
 model calls against the 1,000 free a day, cache hits, blocked messages and failed evals. Finished
 requests are kept in `data/requests.jsonl` (masked message only), so they survive a restart.
 
+Before a reply leaves, the tower cleans the JSON the site expects: it unwraps JSON nested inside the
+reply, keeps only the text of a cut-off object, drops a code fence and removes characters in scripts that
+never belong in a reply (Chinese, Cyrillic and the like). Two evals then flag what is left: `no_raw_json`
+(braces or `"reply":` showing to the customer) and `one_language` (an English word in an Arabic reply that
+is not a name, a tech word or a word the customer used). Run `python test_evals.py` to check them.
+
 Useful settings: `TOWER_MODEL_MODE=standin` (no network, checks plumbing), `TOWER_EMBED=hashed`
 (no model download), `TOWER_PG_URL` (Postgres with pgvector instead of SQLite), `TOWER_JUDGE=0`.
 

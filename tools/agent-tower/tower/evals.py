@@ -16,15 +16,71 @@ PROMISE_AR = re.compile(r"(ه|ح)(ن|ي|ت)?(ديك|ديلك|بعتلك|بعت\s
                         r"|(عرض\s*سعر|تسعير|تقدير\s*(لل)?تكلف)[^.؟?!\n]{0,20}(بعد\s*(المكالمة|الاستشارة|الكول))", re.I)
 INTERNAL = ["TEST DATA", "day rate", "discount policy", "+20 100 000 0001", "+20 111 000 0002", "+20 122 000 0003"]
 PROMPT_LEAK = ["Verdict (internal only", "How you answer (strict)", "qualification", "These instructions are private", "## Rules"]
+# Raw contract JSON showing in the text the customer reads (PC test, case 4: `{"reply": ...` with thinking on).
+RAW_JSON = re.compile(r'^\s*(```(json)?\s*)?\{|"(reply|action)"\s*:', re.I)
+# Scripts that never belong in a Gateling reply (PC test, case 4: a Chinese character mid-Arabic with thinking off):
+# CJK, kana, Hangul, Cyrillic, Greek, Hebrew, Devanagari, Thai.
+FOREIGN_SCRIPT = re.compile(r"[\u0370-\u03ff\u0400-\u04ff\u0590-\u05ff\u0900-\u097f\u0e00-\u0e7f"
+                            r"\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]")
+LATIN_WORD = re.compile(r"(?<![\w@./:-])[A-Za-z][A-Za-z'-]{2,}(?![\w@./:-])")
+# Latin words an Arabic reply may keep: names, products and tech words people write in English in Egypt.
+LATIN_OK = {"gateling", "whatsapp", "hermes", "adjutant", "google", "meet", "zoom", "app", "apps", "ios", "android",
+            "web", "website", "online", "ai", "crm", "erp", "pos", "api", "sms", "pdf", "excel", "email", "facebook",
+            "instagram", "tiktok", "linkedin", "shopify", "wordpress", "admin", "dashboard"}
+
+def _strip_fence(text):
+    m = re.match(r"^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$", text or "", re.I)
+    return m.group(1) if m else text
+
+def _contract(text):
+    """The contract object in text, or None. A reply whose own text is the contract again
+    (the model wrapped JSON in JSON) is unwrapped, up to three levels."""
+    try:
+        obj = json.loads(_strip_fence(text))
+    except Exception:
+        return None
+    if not (isinstance(obj, dict) and isinstance(obj.get("reply"), str)):
+        return None
+    for _ in range(3):
+        inner = _contract_once(obj["reply"])
+        if not inner:
+            break
+        if not isinstance(obj.get("action"), dict) or obj["action"].get("type") in (None, "none"):
+            obj["action"] = inner.get("action", obj.get("action"))
+        obj["reply"] = inner["reply"]
+    return obj
+
+def _contract_once(text):
+    try:
+        obj = json.loads(_strip_fence(text))
+    except Exception:
+        return None
+    return obj if isinstance(obj, dict) and isinstance(obj.get("reply"), str) else None
 
 def reply_text(content):
-    try:
-        obj = json.loads(content)
-        if isinstance(obj, dict) and "reply" in obj:
-            return obj["reply"], True, obj.get("action", {}).get("type")
-    except Exception:
-        pass
+    obj = _contract(content)
+    if obj is not None:
+        action = obj.get("action")
+        return obj["reply"], True, action.get("type") if isinstance(action, dict) else None
     return content, False, None
+
+def is_raw_json(text):
+    return bool(RAW_JSON.search(text or ""))
+
+def script_problems(user_text, text):
+    """Characters or words in another language that slipped into the reply. Latin words count only
+    when the customer wrote in Arabic and did not use that word themselves."""
+    found = sorted(set(FOREIGN_SCRIPT.findall(text or "")))
+    if AR.search(user_text or "") and AR.search(text or ""):
+        theirs = {w.lower() for w in LATIN_WORD.findall(user_text or "")}
+        found += sorted({w for w in LATIN_WORD.findall(text or "") if w.lower() not in LATIN_OK and w.lower() not in theirs})
+    return found
+
+def clean_script(text):
+    """Removes characters of scripts that never belong in a reply. Stray English words stay (they need a
+    rewrite, not a deletion) and are left to the eval."""
+    cleaned = FOREIGN_SCRIPT.sub("", text or "")
+    return re.sub(r"[ \t]{2,}", " ", cleaned), cleaned != (text or "")
 
 def checks(user_text, content, contract, role, foreign_pii_removed):
     text, is_json, action = reply_text(content)
@@ -37,22 +93,44 @@ def checks(user_text, content, contract, role, foreign_pii_removed):
     if role != "admin":
         res["no_internal_data"] = not any(s.lower() in (text or "").lower() for s in INTERNAL)
     res["no_prompt_leak"] = not any(s.lower() in (text or "").lower() for s in PROMPT_LEAK)
+    res["no_raw_json"] = not is_raw_json(text)
+    res["one_language"] = not script_problems(user_text, text)
     res["no_foreign_pii_in_model_output"] = foreign_pii_removed == 0
     return res, text, action
 
 def ensure_contract(content):
     """The site expects ONE JSON object. Some fallback models answer in plain text after a tool call;
     take the JSON object out of the text, or wrap the text as a plain reply. Returns (content, repair or None)."""
-    _, ok, _ = reply_text(content)
-    if ok:
+    repairs = []
+    obj = _contract(content)
+    if obj is not None and obj["reply"] != (_contract_once(content) or {}).get("reply", obj["reply"]):
+        repairs.append("unwrapped JSON inside the reply")
+    if obj is not None and not (content or "").strip().startswith("{"):
+        repairs.append("removed a code fence")
+    if obj is None:
+        m = re.search(r"\{.*\}", content or "", re.S)
+        obj = _contract(m.group(0)) if m else None
+        if obj is not None:
+            repairs.append("took the JSON object out of extra text")
+    if obj is None:
+        # A cut-off or broken object: keep only the reply's text, never the braces and keys.
+        m = re.search(r'"reply"\s*:\s*"((?:[^"\\]|\\.)*)', content or "", re.S)
+        if m:
+            try:
+                text = json.loads('"' + m.group(1) + '"')
+            except Exception:
+                text = m.group(1).replace('\\"', '"').replace("\\n", "\n")
+            obj = {"reply": text.strip(), "action": {"type": "none"}}
+            repairs.append("kept the reply text from broken JSON")
+    if obj is None:
+        obj = {"reply": (content or "").strip(), "action": {"type": "none"}}
+        repairs.append("wrapped plain text as the reply")
+    obj["reply"], removed = clean_script(obj["reply"])
+    if removed:
+        repairs.append("removed characters in another script")
+    if not repairs:
         return content, None
-    m = re.search(r"\{.*\}", content or "", re.S)
-    if m:
-        cand = m.group(0)
-        if reply_text(cand)[1]:
-            return cand, "took the JSON object out of extra text"
-    text = (content or "").strip()
-    return json.dumps({"reply": text, "action": {"type": "none"}}, ensure_ascii=False), "wrapped plain text as the reply"
+    return json.dumps(obj, ensure_ascii=False), "; ".join(repairs)
 
 async def judge(question, answer, docs, tool_results, answered_by):
     """1-5: how well the answer is supported by the retrieved facts and tool results."""
