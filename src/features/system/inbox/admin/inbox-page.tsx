@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
+import { textDirection } from "@/features/core/chat-widget/text-direction";
 import { useTranslation } from "@/features/core/i18n/client";
 import { useTRPC } from "@/integrations/trpc/client";
 import { cn } from "@/lib/utils";
@@ -297,7 +298,12 @@ function Thread({
                       : "bg-muted text-foreground",
                   )}
                 >
-                  <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                  <p
+                    dir={textDirection(m.body)}
+                    className="whitespace-pre-wrap break-words text-start"
+                  >
+                    {m.body}
+                  </p>
                   <p className="mt-1 text-[0.65rem] opacity-70">
                     {senderLabel[m.sender]} · {formatStamp(m.createdAt, locale)}
                     {m.delivery === "failed" && (

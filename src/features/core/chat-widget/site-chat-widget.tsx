@@ -23,6 +23,7 @@ import {
   type ChatSender,
   markRuns,
 } from "@/features/core/chat-widget/message-runs";
+import { textDirection } from "@/features/core/chat-widget/text-direction";
 import { useTranslation } from "@/features/core/i18n/client";
 import { useTRPC } from "@/integrations/trpc/client";
 import { trackGaEvent } from "@/lib/ga4";
@@ -317,7 +318,12 @@ function ChatThread({ isAuthenticated }: { isAuthenticated: boolean }) {
                         {senderLabel[line.sender]}
                       </p>
                     ))}
-                  <p className="whitespace-pre-wrap break-words">{line.body}</p>
+                  <p
+                    dir={textDirection(line.body)}
+                    className="whitespace-pre-wrap break-words text-start"
+                  >
+                    {line.body}
+                  </p>
                 </div>
               </li>
             );
@@ -344,6 +350,7 @@ function ChatThread({ isAuthenticated }: { isAuthenticated: boolean }) {
             }
           }}
           placeholder={t("chatWidget.placeholder")}
+          dir="auto"
           aria-label={t("chatWidget.placeholder")}
           rows={2}
           maxLength={MAX_LENGTH}
