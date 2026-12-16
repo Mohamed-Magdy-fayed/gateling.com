@@ -71,7 +71,9 @@ Proof: the Atelier Alaa El-Kasry system (a live client), gateling.com itself, an
 **Weekly signal to watch:** inbound conversations started (platform invites, site enquiries,
 replies to posts). Nothing else counts as progress for this line.
 
-## Line B (KILLED for sales): atelier SaaS
+## Line B (REOPENED 2026-12-03 as a self-serve SaaS, plan stage): atelier SaaS
+
+- **Reopened by Mohamed on 2026-12-03** and kept open on 2026-12-16: a self-serve atelier SaaS (see the decision log). The history below explains the earlier kill.
 
 - **Discovery sprint verdict: kill** (14–28 Nov 2026). Not one owner Mohamed talked to was interested
   in buying. The booking/double-booking pain was mostly denied. Details are in `discovery-sprint.md`.
@@ -103,3 +105,4 @@ for a specific weekend. Note that choice in the decision log.
 | 2026-11-28 | Proof = the atelier case study claims (70% admin time, 0 double-bookings, 2 branches) plus year-one usage from the live system (1,478 reservations, EGP 1.44M payments recorded) | Confirmed by Mohamed; numbers read from Alaa El-Kasry's dashboard, details in the research report |
 | 2026-12-01 | Built the admin Chats inbox and the sign-in-first site chat widget (replaces the WhatsApp link). On track for Line A: every enquiry now lands in one inbox, which is the weekly signal. Requested by Mohamed because the WhatsApp number moved to the Cloud API | Inbound conversations started is Line A's only progress signal; the number can no longer be opened in a WhatsApp app |
 | 2026-12-03 | Owner asked for a PC/services status panel on `/dashboard` (push endpoint + ops MCP + tables), judged as upkeep of tooling that serves Line A (Hermes answers inbound WhatsApp leads). Asked for twice, explicitly | Hermes is the inbound-lead responder; knowing it is down protects inbound conversations. See ADR-0011 |
+| 2026-12-03 | **Line B reopened by Mohamed** as a self-serve atelier SaaS (multi-tenant, free-tier signup, Paymob billing). Plan only so far; the client's live site stays untouched. Plan: atelier repo `docs/saas/PLAN.md` | Mohamed asked for it explicitly and confirmed the switch on 2026-12-03, overriding the 2026-11-28 kill and the 'three paying shops first' gate. Open risk: the discovery sprint found no buyers, so the funnel is instrumented from day one |
