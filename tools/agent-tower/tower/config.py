@@ -1,5 +1,5 @@
 """Settings for the Hermes agent tower test. Everything comes from environment variables."""
-import os
+import hmac, os
 
 def _int(name, default):
     try:
@@ -24,16 +24,34 @@ BROKEN_PRIMARY = os.environ.get("TOWER_BROKEN_PRIMARY") == "1"
 MODEL_MODE = os.environ.get("TOWER_MODEL_MODE", "live")  # live | standin
 MODEL_TIMEOUT_S = _int("TOWER_MODEL_TIMEOUT_S", 25)
 MAX_TOKENS = _int("TOWER_MAX_TOKENS", 2000)
+# Thinking: how many tokens a model may spend thinking before it answers. 0 turns thinking off
+# (the rule until 2026-12-16). The cap keeps replies quick and leaves room in MAX_TOKENS for the answer;
+# a model that still returns nothing falls through to the next model in its group, as before.
+THINKING_TOKENS = max(0, min(_int("TOWER_THINKING_TOKENS", 600), MAX_TOKENS // 2))
 JUDGE = os.environ.get("TOWER_JUDGE", "1") == "1"
 
 # Access layer. TOWER_KEYS="site:<secret>,admin:<secret>"
+# The test keys below are public (this repo is public), so they only work in stand-in mode.
+# With real models and no TOWER_KEYS set, every key is refused.
+TEST_KEYS = "site:test-site-key,admin:test-admin-key"
+
 def keys():
     out = {}
-    for part in os.environ.get("TOWER_KEYS", "site:test-site-key,admin:test-admin-key").split(","):
+    default = TEST_KEYS if MODEL_MODE == "standin" else ""
+    for part in os.environ.get("TOWER_KEYS", default).split(","):
         if ":" in part:
             role, secret = part.split(":", 1)
             out[secret.strip()] = role.strip()
     return out
+
+def role_for(key):
+    """The role of an API key, or None. Compares in constant time so the key can't be guessed by timing."""
+    key = (key or "").encode()
+    role = None
+    for secret, r in keys().items():
+        if secret and hmac.compare_digest(secret.encode(), key):
+            role = r
+    return role
 
 PER_SENDER_DAILY = _int("TOWER_PER_SENDER_DAILY", 30)
 GLOBAL_DAILY = _int("TOWER_GLOBAL_DAILY", 800)  # stays under OpenRouter's 1,000 free requests a day

@@ -31,7 +31,7 @@ class Access:
     def check(self, api_key, raw_sender):
         """Returns (decision, details). decision is allow or deny."""
         self._roll()
-        role = config.keys().get(api_key or "")
+        role = config.role_for(api_key)
         sender = self.sender_id(raw_sender)
         if not role:
             return "deny", {"reason": "bad_api_key", "role": None, "sender": sender}

@@ -32,6 +32,17 @@ requests are kept in `data/requests.jsonl` (masked message only), so they surviv
 Useful settings: `TOWER_MODEL_MODE=standin` (no network, checks plumbing), `TOWER_EMBED=hashed`
 (no model download), `TOWER_PG_URL` (Postgres with pgvector instead of SQLite), `TOWER_JUDGE=0`.
 
+The same view is on gateling.com at `/ai-monitor` (admins only). The site reads it through its own
+server, never the browser, so set `AGENT_TOWER_ADMIN_KEY` on Vercel to the tower's admin key, next to
+`AGENT_TOWER_URL` and `AGENT_TOWER_KEY` (the site key).
+
+`TOWER_KEYS` must be set when the tower runs real models: the test keys in `config.py` are public and
+only work with `TOWER_MODEL_MODE=standin`. Without `TOWER_KEYS` every request is refused.
+
+Thinking: `TOWER_THINKING_TOKENS` (default 600, at most half of `TOWER_MAX_TOKENS`) caps how much a
+model may think before it answers. `0` turns thinking off, as before 2026-12-16. Check a change with
+`python run_cases.py` and the monitor's average time before the site uses it.
+
 The MCP server (`tower/mcp_server.py`) is a test copy: a fake schedule and fake bookings.
 `docs/corpus.json` holds the public facts from the site agent's prompt plus two made-up "team only"
 documents used to test access control.

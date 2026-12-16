@@ -48,9 +48,12 @@ async def complete(group, messages, tools=None, broken=False, json_mode=False):
                     kwargs["tools"] = tools
                 elif json_mode:
                     kwargs["response_format"] = {"type": "json_object"}
-                # Same rule as gateling.com: Nemotron spends the whole budget thinking unless reasoning is off;
-                # Muse Ember refuses requests with reasoning off, so it keeps it.
-                if name != "muse":
+                # Thinking is capped at THINKING_TOKENS so a reasoning model cannot spend the whole budget
+                # thinking (Nemotron did with reasoning uncapped). With THINKING_TOKENS=0 reasoning is off,
+                # except for Muse Ember, which refuses requests with reasoning off.
+                if config.THINKING_TOKENS > 0:
+                    kwargs["extra_body"] = {"reasoning": {"max_tokens": config.THINKING_TOKENS, "exclude": True}}
+                elif name != "muse":
                     kwargs["extra_body"] = {"reasoning": {"enabled": False}}
                 resp = await litellm.acompletion(**kwargs)
                 choice = resp.choices[0].message

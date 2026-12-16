@@ -49,7 +49,7 @@ async def chat(request: Request, authorization: str = Header(default="")):
 @app.post("/v1/tower/reset")
 async def reset(authorization: str = Header(default="")):
     """Test helper (admin key only): clears the answer cache, limits and strikes."""
-    if config.keys().get(authorization.removeprefix("Bearer ").strip()) != "admin":
+    if config.role_for(authorization.removeprefix("Bearer ").strip()) != "admin":
         return JSONResponse({"error": "admin only"}, status_code=403)
     t = state["tower"]
     t.store.reset_cache()
@@ -59,7 +59,7 @@ async def reset(authorization: str = Header(default="")):
 
 
 def _is_admin(authorization):
-    return config.keys().get(authorization.removeprefix("Bearer ").strip()) == "admin"
+    return config.role_for(authorization.removeprefix("Bearer ").strip()) == "admin"
 
 @app.get("/monitor")
 async def monitor_page():
