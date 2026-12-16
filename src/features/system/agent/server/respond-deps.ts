@@ -3,10 +3,7 @@ import "server-only";
 import { desc, eq } from "drizzle-orm";
 
 import { db } from "@/drizzle";
-import {
-  InboxConversationsTable,
-  InboxMessagesTable,
-} from "@/drizzle/schema";
+import { InboxConversationsTable, InboxMessagesTable } from "@/drizzle/schema";
 
 import {
   chargeExtraModelCalls,
@@ -14,14 +11,12 @@ import {
   getAgentLimits,
   reserveModelCall,
 } from "../lib/limits";
-import { BUSY_NOTICE_AFTER_MS, claimBusyNotice } from "./busy-notice";
+import { claimBusyNotice, getBusyNoticeAfterMs } from "./busy-notice";
 import type { AgentConversation, RespondDeps } from "./respond";
 import { storeAgentReply } from "./store-reply";
 import { runAgentTurn } from "./turn";
 
-async function loadConversation(
-  id: string,
-): Promise<AgentConversation | null> {
+async function loadConversation(id: string): Promise<AgentConversation | null> {
   const [conversation] = await db
     .select({
       id: InboxConversationsTable.id,
@@ -36,7 +31,10 @@ async function loadConversation(
     .limit(1);
   if (!conversation) return null;
   const [last] = await db
-    .select({ body: InboxMessagesTable.body, sender: InboxMessagesTable.sender })
+    .select({
+      body: InboxMessagesTable.body,
+      sender: InboxMessagesTable.sender,
+    })
     .from(InboxMessagesTable)
     .where(eq(InboxMessagesTable.conversationId, id))
     .orderBy(desc(InboxMessagesTable.createdAt))
@@ -54,7 +52,7 @@ export const respondDeps: RespondDeps = {
   claimNotice: claimLimitNotice,
   runTurn: runAgentTurn,
   claimBusyNotice,
-  busyNoticeAfterMs: BUSY_NOTICE_AFTER_MS,
+  getBusyNoticeAfterMs: () => getBusyNoticeAfterMs(db),
   chargeExtra: chargeExtraModelCalls,
   storeReply: storeAgentReply,
   now: () => new Date(),

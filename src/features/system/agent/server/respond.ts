@@ -1,7 +1,4 @@
-import type {
-  AgentLimits,
-  ModelCallDecision,
-} from "../lib/limits";
+import type { AgentLimits, ModelCallDecision } from "../lib/limits";
 import {
   type AgentLocale,
   BUSY,
@@ -62,8 +59,8 @@ export type RespondDeps = {
    * recently (or the check is down). Makes the notice safe across retries.
    */
   claimBusyNotice: (conversationId: string) => Promise<boolean>;
-  /** How long a model turn may run before the busy notice; 0 turns it off. */
-  busyNoticeAfterMs: number;
+  /** How long a model turn may run before the busy notice (setting 00027); 0 turns it off. */
+  getBusyNoticeAfterMs: () => Promise<number>;
   chargeExtra: (senderId: string, count: number, now: Date) => Promise<void>;
   storeReply: (
     conversationId: string,
@@ -152,7 +149,7 @@ export async function performAgentTurn(
 }
 
 /**
- * Runs the model turn. When it is still running after `busyNoticeAfterMs`
+ * Runs the model turn. When it is still running after the busy-notice delay
  * (a slow or busy free model, or a fallback), the customer gets the fixed
  * busy notice once, then the real reply when it is ready. A failed notice
  * never fails the turn.
@@ -164,11 +161,12 @@ async function runTurnWithBusyNotice(
   deps: RespondDeps,
 ): Promise<AgentTurnResult> {
   const turn = deps.runTurn({ conversationId });
-  if (deps.busyNoticeAfterMs <= 0) return turn;
+  const afterMs = await deps.getBusyNoticeAfterMs().catch(() => 0);
+  if (afterMs <= 0) return turn;
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const slow = new Promise<"slow">((resolve) => {
-    timer = setTimeout(() => resolve("slow"), deps.busyNoticeAfterMs);
+    timer = setTimeout(() => resolve("slow"), afterMs);
   });
   try {
     const first = await Promise.race([turn, slow]);

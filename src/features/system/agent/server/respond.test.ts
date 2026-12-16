@@ -56,7 +56,7 @@ function setup(
     claimNotice: vi.fn(async () => true),
     runTurn: vi.fn(async () => turnResult()),
     claimBusyNotice: vi.fn(async () => true),
-    busyNoticeAfterMs: 0,
+    getBusyNoticeAfterMs: async () => 0,
     chargeExtra: vi.fn(async () => undefined),
     storeReply: vi.fn(async () => undefined),
     now: () => NOW,
@@ -109,7 +109,10 @@ describe("decideAgentTurn", () => {
 
   test("a muted sender gets nothing", async () => {
     const deps = setup(web, {
-      reserve: vi.fn(async () => ({ allowed: false as const, reason: "muted" as const })),
+      reserve: vi.fn(async () => ({
+        allowed: false as const,
+        reason: "muted" as const,
+      })),
     });
     expect(await decideAgentTurn("conv-1", deps)).toEqual({
       action: "skip",
@@ -199,7 +202,11 @@ describe("performAgentTurn", () => {
       deps,
     );
     expect(deps.runTurn).not.toHaveBeenCalled();
-    expect(deps.storeReply).toHaveBeenCalledWith("conv-1", OVER_BUDGET.ar, "web");
+    expect(deps.storeReply).toHaveBeenCalledWith(
+      "conv-1",
+      OVER_BUDGET.ar,
+      "web",
+    );
     expect(outcome).toMatchObject({ replied: true, kind: "notice" });
   });
 
@@ -236,7 +243,11 @@ describe("performAgentTurn", () => {
       { action: "notice", senderId: "visitor-1", channel: "web" },
       deps,
     );
-    expect(deps.storeReply).toHaveBeenCalledWith("conv-1", OVER_BUDGET.en, "web");
+    expect(deps.storeReply).toHaveBeenCalledWith(
+      "conv-1",
+      OVER_BUDGET.en,
+      "web",
+    );
   });
 });
 
@@ -259,19 +270,29 @@ describe("busy notice", () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
     const deps = setup(arabic, {
       runTurn: slowTurn(40),
-      busyNoticeAfterMs: 5,
+      getBusyNoticeAfterMs: async () => 5,
     });
     const outcome = await performAgentTurn("conv-1", decision, deps);
     expect(outcome).toEqual({ replied: true, kind: "turn", extraCalls: 0 });
     expect(deps.claimBusyNotice).toHaveBeenCalledWith("conv-1");
     expect(deps.storeReply).toHaveBeenCalledTimes(2);
-    expect(deps.storeReply).toHaveBeenNthCalledWith(1, "conv-1", BUSY.ar, "whatsapp");
-    expect(deps.storeReply).toHaveBeenNthCalledWith(2, "conv-1", "Sure!", "whatsapp");
+    expect(deps.storeReply).toHaveBeenNthCalledWith(
+      1,
+      "conv-1",
+      BUSY.ar,
+      "whatsapp",
+    );
+    expect(deps.storeReply).toHaveBeenNthCalledWith(
+      2,
+      "conv-1",
+      "Sure!",
+      "whatsapp",
+    );
     info.mockRestore();
   });
 
   test("a fast turn sends no notice", async () => {
-    const deps = setup(whatsapp, { busyNoticeAfterMs: 1_000 });
+    const deps = setup(whatsapp, { getBusyNoticeAfterMs: async () => 1_000 });
     await performAgentTurn("conv-1", decision, deps);
     expect(deps.claimBusyNotice).not.toHaveBeenCalled();
     expect(deps.storeReply).toHaveBeenCalledTimes(1);
@@ -280,7 +301,7 @@ describe("busy notice", () => {
   test("no second notice while one went out recently", async () => {
     const deps = setup(whatsapp, {
       runTurn: slowTurn(40),
-      busyNoticeAfterMs: 5,
+      getBusyNoticeAfterMs: async () => 5,
       claimBusyNotice: vi.fn(async () => false),
     });
     await performAgentTurn("conv-1", decision, deps);
@@ -289,15 +310,18 @@ describe("busy notice", () => {
   });
 
   test("a failed notice does not fail the turn", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
     const storeReply = vi
-      .fn(async (_id: string, _body: string, _channel: "whatsapp" | "web") =>
-        undefined,
+      .fn(
+        async (_id: string, _body: string, _channel: "whatsapp" | "web") =>
+          undefined,
       )
       .mockRejectedValueOnce(new Error("db down"));
     const deps = setup(whatsapp, {
       runTurn: slowTurn(40),
-      busyNoticeAfterMs: 5,
+      getBusyNoticeAfterMs: async () => 5,
       storeReply,
     });
     const outcome = await performAgentTurn("conv-1", decision, deps);
@@ -310,7 +334,7 @@ describe("busy notice", () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
     const deps = setup(whatsapp, {
       runTurn: slowTurn(40, { reply: null, outcome: "no_reply" }),
-      busyNoticeAfterMs: 5,
+      getBusyNoticeAfterMs: async () => 5,
     });
     const outcome = await performAgentTurn("conv-1", decision, deps);
     expect(outcome).toEqual({ replied: false, reason: "no_reply" });

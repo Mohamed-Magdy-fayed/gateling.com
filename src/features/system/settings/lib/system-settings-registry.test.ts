@@ -100,6 +100,7 @@ describe("system settings registry", () => {
       [SYSTEM_SETTING_CODE.AGENT_CALLS_PER_SENDER_DAILY, 40],
       [SYSTEM_SETTING_CODE.AGENT_CALLS_GLOBAL_DAILY, 900],
       [SYSTEM_SETTING_CODE.AGENT_STRIKES_BEFORE_MUTE, 3],
+      [SYSTEM_SETTING_CODE.AGENT_BUSY_NOTICE_SECONDS, 20],
     ] as const;
     for (const [code, amount] of amounts) {
       const def = getSystemSettingDefinition(code);
