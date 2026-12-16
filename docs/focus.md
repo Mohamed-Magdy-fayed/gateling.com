@@ -71,7 +71,9 @@ Proof: the Atelier Alaa El-Kasry system (a live client), gateling.com itself, an
 **Weekly signal to watch:** inbound conversations started (platform invites, site enquiries,
 replies to posts). Nothing else counts as progress for this line.
 
-## Line B (KILLED for sales): atelier SaaS
+## Line B (REOPENED 2026-12-03 as a self-serve SaaS, plan stage): atelier SaaS
+
+- **Reopened by Mohamed on 2026-12-03** and kept open on 2026-12-16: a self-serve atelier SaaS (see the decision log). The history below explains the earlier kill.
 
 - **Discovery sprint verdict: kill** (14–28 Nov 2026). Not one owner Mohamed talked to was interested
   in buying. The booking/double-booking pain was mostly denied. Details are in `discovery-sprint.md`.
