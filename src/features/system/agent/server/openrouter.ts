@@ -78,6 +78,8 @@ export type ChatCompletion = {
 
 type ChatOptions = {
   messages: ChatMessage[];
+  /** Who is talking (the conversation id); the tower uses it for per-sender limits. */
+  senderId?: string;
   /** Injected in tests; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
   /** Injected in tests so retries do not wait. */
@@ -287,6 +289,14 @@ function isFallbackWorthy(error: unknown): error is OpenRouterError {
 export async function chatCompletion(
   options: ChatOptions,
 ): Promise<ChatCompletion> {
+  if (env.AGENT_TOWER_URL && env.AGENT_TOWER_KEY) {
+    try {
+      return await towerCompletion(options, env.AGENT_TOWER_URL, env.AGENT_TOWER_KEY);
+    } catch (error) {
+      const code = error instanceof OpenRouterError ? reason(error) : "network";
+      console.warn(`[agent] tower failed (${code}), using OpenRouter directly`);
+    }
+  }
   const apiKey = env.OPENROUTER_API_KEY;
   if (!apiKey) {
     throw new OpenRouterError(
@@ -351,6 +361,71 @@ async function runFreeModels(
     }
   }
   throw lastError;
+}
+
+/** The tower runs several layers and may call tools, so it gets more time. */
+export const TOWER_TIMEOUT_MS = 45_000;
+
+/**
+ * One completion through the agent tower (tools/agent-tower). The tower picks
+ * the free model itself and answers in the same OpenAI format.
+ */
+export async function towerCompletion(
+  options: ChatOptions,
+  baseUrl: string,
+  key: string,
+): Promise<ChatCompletion> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(),
+    options.timeoutMs ?? TOWER_TIMEOUT_MS,
+  );
+  try {
+    const response = await fetchImpl(
+      `${baseUrl.replace(/\/+$/, "")}/v1/chat/completions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "tower",
+          messages: options.messages,
+          user: options.senderId,
+        }),
+        signal: controller.signal,
+      },
+    );
+    const body: unknown = await response.json().catch(() => null);
+    if (response.status >= 400) {
+      throw new OpenRouterError("http", "Tower request failed.", response.status);
+    }
+    const parsed = responseSchema.safeParse(body);
+    const content = parsed.success
+      ? parsed.data.choices?.[0]?.message.content?.trim()
+      : undefined;
+    if (!content) {
+      throw new OpenRouterError("empty", "Tower returned no content.");
+    }
+    return {
+      content,
+      model: parsed.success ? (parsed.data.model ?? null) : null,
+      attempts: 1,
+    };
+  } catch (error) {
+    if (error instanceof OpenRouterError) throw error;
+    if (controller.signal.aborted) {
+      throw new OpenRouterError("timeout", "Tower request timed out.");
+    }
+    throw new OpenRouterError(
+      "network",
+      error instanceof Error ? error.message : "Network error.",
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;

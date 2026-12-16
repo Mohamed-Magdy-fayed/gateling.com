@@ -4,6 +4,8 @@ const env = vi.hoisted(() => ({
   OPENROUTER_API_KEY: "sk-or-test-key" as string | undefined,
   OPENROUTER_MODEL: undefined as string | undefined,
   OPENROUTER_PAID_FALLBACK_MODEL: undefined as string | undefined,
+  AGENT_TOWER_URL: undefined as string | undefined,
+  AGENT_TOWER_KEY: undefined as string | undefined,
   BASE_URL: "https://gateling.test",
 }));
 vi.mock("@/env/server", () => ({ env }));
@@ -437,5 +439,43 @@ describe("parseModelJson", () => {
     expect(parseModelJson("[1,2]")).toBeUndefined();
     expect(parseModelJson("42")).toBeUndefined();
     expect(parseModelJson("{broken")).toBeUndefined();
+  });
+});
+
+describe("agent tower", () => {
+  beforeEach(() => {
+    env.AGENT_TOWER_URL = undefined;
+    env.AGENT_TOWER_KEY = undefined;
+  });
+
+  test("sends the chat to the tower with the sender id when it is set", async () => {
+    env.AGENT_TOWER_URL = "https://tower.test/";
+    env.AGENT_TOWER_KEY = "tower-key";
+    const { fetchImpl, calls } = scripted([ok('{"reply":"hi","action":{"type":"none"}}', "ultra")]);
+    const result = await chatCompletion({
+      messages: [{ role: "user", content: "hello" }],
+      senderId: "conv-1",
+      fetchImpl,
+      retryDelayMs: 0,
+    });
+    expect(result.model).toBe("ultra");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("https://tower.test/v1/chat/completions");
+    const sent = JSON.parse(String(calls[0]?.init.body));
+    expect(sent.user).toBe("conv-1");
+    expect((calls[0]?.init.headers as Record<string, string>).Authorization).toBe("Bearer tower-key");
+  });
+
+  test("falls back to OpenRouter when the tower fails", async () => {
+    env.AGENT_TOWER_URL = "https://tower.test";
+    env.AGENT_TOWER_KEY = "tower-key";
+    const { fetchImpl, calls } = scripted([{ status: 502 }, ok('{"reply":"hi","action":{"type":"none"}}')]);
+    const result = await chatCompletion({
+      messages: [{ role: "user", content: "hello" }],
+      fetchImpl,
+      retryDelayMs: 0,
+    });
+    expect(result.content).toContain("hi");
+    expect(calls[1]?.url).toBe(OPENROUTER_URL);
   });
 });

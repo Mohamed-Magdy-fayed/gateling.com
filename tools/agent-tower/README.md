@@ -1,0 +1,29 @@
+# Agent tower (test)
+
+An OpenAI-compatible API that runs on the owner's PC in front of the same free OpenRouter models
+the site agent uses, and adds the layers of a production agent: access, input filter, PII masking,
+cache, router, system prompt, RAG, MCP tools, agent loop, observability and evals. gateling.com uses
+it only when `AGENT_TOWER_URL` and `AGENT_TOWER_KEY` are set; if the tower fails, the agent goes to
+OpenRouter directly as before.
+
+## Run (Windows PowerShell)
+
+```powershell
+cd tools\agent-tower
+py -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+$env:OPENROUTER_API_KEY = "<from the Hermes .env>"
+$env:TOWER_KEYS = "site:<random secret>,admin:<another secret>"
+python -m uvicorn tower.app:app --host 127.0.0.1 --port 8787
+```
+
+In a second window: `python run_cases.py` (set `TOWER_SITE_KEY` and `TOWER_ADMIN_KEY` to the same secrets).
+Results go to `results/` (raw JSON and a per-layer summary), traces to `data/traces.jsonl`.
+
+Useful settings: `TOWER_MODEL_MODE=standin` (no network, checks plumbing), `TOWER_EMBED=hashed`
+(no model download), `TOWER_PG_URL` (Postgres with pgvector instead of SQLite), `TOWER_JUDGE=0`.
+
+The MCP server (`tower/mcp_server.py`) is a test copy: a fake schedule and fake bookings.
+`docs/corpus.json` holds the public facts from the site agent's prompt plus two made-up "team only"
+documents used to test access control.

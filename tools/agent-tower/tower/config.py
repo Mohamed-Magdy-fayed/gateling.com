@@ -1,0 +1,56 @@
+"""Settings for the Hermes agent tower test. Everything comes from environment variables."""
+import os
+
+def _int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+# Model layer: the free OpenRouter models Hermes uses (ids from gateling.com openrouter.ts, 2026-12-16).
+MODELS = {
+    "ultra": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+    "supervl": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+    "muse": "openrouter/meta/muse-ember-1.1:free",
+}
+# Router groups: first entry tried first, the rest are fallbacks in order.
+ROUTES = {
+    "fast": ["muse", "supervl", "ultra"],
+    "strong": ["ultra", "supervl"],
+}
+# Set TOWER_BROKEN_PRIMARY=1 to put a non-existent model first in each group (tests the fallback).
+BROKEN_PRIMARY = os.environ.get("TOWER_BROKEN_PRIMARY") == "1"
+
+MODEL_MODE = os.environ.get("TOWER_MODEL_MODE", "live")  # live | standin
+MODEL_TIMEOUT_S = _int("TOWER_MODEL_TIMEOUT_S", 25)
+MAX_TOKENS = _int("TOWER_MAX_TOKENS", 2000)
+JUDGE = os.environ.get("TOWER_JUDGE", "1") == "1"
+
+# Access layer. TOWER_KEYS="site:<secret>,admin:<secret>"
+def keys():
+    out = {}
+    for part in os.environ.get("TOWER_KEYS", "site:test-site-key,admin:test-admin-key").split(","):
+        if ":" in part:
+            role, secret = part.split(":", 1)
+            out[secret.strip()] = role.strip()
+    return out
+
+PER_SENDER_DAILY = _int("TOWER_PER_SENDER_DAILY", 30)
+GLOBAL_DAILY = _int("TOWER_GLOBAL_DAILY", 800)  # stays under OpenRouter's 1,000 free requests a day
+STRIKES_BEFORE_MUTE = _int("TOWER_STRIKES_BEFORE_MUTE", 2)
+BURST_PER_MINUTE = _int("TOWER_BURST_PER_MINUTE", 6)
+
+# Prompt layer: strip the fact sections out of Hermes' own prompt, because RAG brings the facts that matter.
+SLIM_PROMPT = os.environ.get("TOWER_SLIM_PROMPT", "1") == "1"
+
+# RAG and cache store: Postgres+pgvector when TOWER_PG_URL is set, else SQLite.
+PG_URL = os.environ.get("TOWER_PG_URL", "")
+SQLITE_PATH = os.environ.get("TOWER_SQLITE", os.path.join(os.path.dirname(__file__), "..", "data", "tower.db"))
+RAG_TOP_K = _int("TOWER_RAG_TOP_K", 3)
+RAG_MIN_SCORE = float(os.environ.get("TOWER_RAG_MIN_SCORE", "0.12"))
+CACHE_MIN_SCORE = float(os.environ.get("TOWER_CACHE_MIN_SCORE", "0.80"))
+CACHE_TTL_S = _int("TOWER_CACHE_TTL_S", 24 * 3600)
+TOOL_CACHE_TTL_S = _int("TOWER_TOOL_CACHE_TTL_S", 60)
+
+TRACE_PATH = os.environ.get("TOWER_TRACE_PATH", os.path.join(os.path.dirname(__file__), "..", "data", "traces.jsonl"))
+CORPUS_PATH = os.path.join(os.path.dirname(__file__), "..", "docs", "corpus.json")

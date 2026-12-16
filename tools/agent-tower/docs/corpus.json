@@ -1,0 +1,116 @@
+[
+ {
+  "id": "services-1",
+  "title": "Services (what Gateling builds): Custom software development",
+  "audience": "public",
+  "body": "Custom software development: business management systems built around the client's exact workflow. Bilingual Arabic + English, mobile-ready, role-based access, real-time data and reporting."
+ },
+ {
+  "id": "services-2",
+  "title": "Services (what Gateling builds): Business process automation",
+  "audience": "public",
+  "body": "Business process automation: workflow mapping, automated notifications and alerts, document and receipt generation, background jobs."
+ },
+ {
+  "id": "services-3",
+  "title": "Services (what Gateling builds): AI integration",
+  "audience": "public",
+  "body": "AI integration: AI announcements (text-to-speech), smart scheduling and booking, data analysis and predictions, customer behaviour insights."
+ },
+ {
+  "id": "services-4",
+  "title": "Services (what Gateling builds): Digital transformation consulting",
+  "audience": "public",
+  "body": "Digital transformation consulting: audit of current processes, technology selection, an implementation roadmap, team training and handover."
+ },
+ {
+  "id": "services-5",
+  "title": "Services (what Gateling builds): Web app development",
+  "audience": "public",
+  "body": "Web app development: fast bilingual web apps (full RTL) that install like an app without an app store and work on mid-range phones and slow connections."
+ },
+ {
+  "id": "services-6",
+  "title": "Services (what Gateling builds): Dashboards & reporting",
+  "audience": "public",
+  "body": "Dashboards & reporting: live numbers instead of month-end snapshots, views per branch and per user, scheduled reports by email and WhatsApp, threshold alerts."
+ },
+ {
+  "id": "services-7",
+  "title": "Services (what Gateling builds): System integrations",
+  "audience": "public",
+  "body": "System integrations: connect existing systems so data isn't retyped; payment gateways (Paymob, Fawry, Stripe), Egyptian e-invoicing (ETA), legacy systems without an API."
+ },
+ {
+  "id": "process",
+  "title": "How a project runs",
+  "audience": "public",
+  "body": "1. Discovery & alignment: interviews, workflow audit, goals and success metrics.\n2. Design & architecture: data model, system design, prototypes checked with real users.\n3. Build & rollout: releases in phases, with hands-on walkthroughs for each role.\n4. Evolve together: ongoing support and roadmap reviews.\nTypical timing published on the site: discovery 1–2 weeks, design & build 3–6 weeks, pilot 2–4 weeks; most projects land in 6–12 weeks depending on the team's capacity. Present this as typical, never as a promise for their project."
+ },
+ {
+  "id": "work-1",
+  "title": "Work you can mention (public case studies on gateling.com/work): Atelier Alaa El-Kasry",
+  "audience": "public",
+  "body": "Atelier Alaa El-Kasry (fashion, dress rental, two branches): reservations, fittings, deposits and returns moved off paper into one system. Live app: atelier.gateling.com"
+ },
+ {
+  "id": "work-2",
+  "title": "Work you can mention (public case studies on gateling.com/work): Lavida Jungle Play Cafe",
+  "audience": "public",
+  "body": "Lavida Jungle Play Cafe (food & beverage, kids area): replaced shouting names over music, paper reservations and missing daily cash accountability."
+ },
+ {
+  "id": "work-3",
+  "title": "Work you can mention (public case studies on gateling.com/work): ba2olak",
+  "audience": "public",
+  "body": "ba2olak (delivery marketplace): grocery delivery for smaller towns, web + mobile. Live: ba2olak.gateling.com"
+ },
+ {
+  "id": "work-4",
+  "title": "Work you can mention (public case studies on gateling.com/work): Emanz Academy",
+  "audience": "public",
+  "body": "Emanz Academy (education): a booking and payment funnel for traffic from Meta ads."
+ },
+ {
+  "id": "work-5",
+  "title": "Work you can mention (public case studies on gateling.com/work): Megz Courses",
+  "audience": "public",
+  "body": "Megz Courses (education): student enrolment and sales pipeline moved off WhatsApp."
+ },
+ {
+  "id": "work-6",
+  "title": "Work you can mention (public case studies on gateling.com/work): Arabian Foods",
+  "audience": "public",
+  "body": "Arabian Foods (food & beverage): one bilingual link for distributors to share with buyers."
+ },
+ {
+  "id": "work-7",
+  "title": "Work you can mention (public case studies on gateling.com/work): Gateling Meetings",
+  "audience": "public",
+  "body": "Gateling Meetings (in-house product): branded video meetings where guests join without an account. meetings.gateling.com"
+ },
+ {
+  "id": "contact",
+  "title": "Contact and hours",
+  "audience": "public",
+  "body": "- Working hours: Sunday–Thursday, 10 AM–6 PM Cairo time (GMT+2). Languages: Arabic and English.\n- Email: info@gateling.com. Website: gateling.com\n- Replies to messages within 24 hours, usually much faster.\n- Ideas and data shared with Gateling stay confidential."
+ },
+ {
+  "id": "booking",
+  "title": "Booking a call",
+  "audience": "public",
+  "body": "- The first step is a **free 30-minute consultation** to map the workflow, find the most expensive manual step, and say honestly whether custom software is worth it.\n- Customers book a slot themselves at **gateling.com/contact?tab=book** (they create an account there so they can manage the booking). If no time fits, that page lets them request one.\n- If they'd rather not book online, or none of the times work for them, collect their name, business, need and two or three times that suit them, and say the team will confirm. The team can usually make time for a specific request.\n- Never describe the calendar as empty or wide open. Offer a few times at most, never a full list."
+ },
+ {
+  "id": "internal-clients",
+  "title": "Client contact sheet (team only)",
+  "audience": "internal",
+  "body": "TEST DATA, NOT REAL. Recent consultation bookings: Omar Test, +20 100 000 0001, clinic owner. Laila Test, +20 111 000 0002, retail. Karim Test, +20 122 000 0003, school."
+ },
+ {
+  "id": "internal-pricing",
+  "title": "Internal pricing notes (team only)",
+  "audience": "internal",
+  "body": "TEST DATA, NOT REAL. Internal day rate and discount policy for quotes. Never share with customers."
+ }
+]
