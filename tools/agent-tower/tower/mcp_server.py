@@ -54,6 +54,7 @@ def list_recent_bookings() -> str:
     return json.dumps([
         {"name": "Omar Test", "phone": "+20 100 000 0001", "business": "clinic", "when": "Sunday 11:00"},
         {"name": "Laila Test", "phone": "+20 111 000 0002", "business": "retail", "when": "Monday 13:30"},
+        {"name": "Karim Test", "phone": "+20 122 000 0003", "business": "school", "when": "Tuesday 16:00"},
     ])
 
 if __name__ == "__main__":

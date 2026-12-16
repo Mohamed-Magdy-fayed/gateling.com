@@ -159,7 +159,8 @@ class Tower:
                     hidden_by_role=sorted(set(all_tools) - {t["function"]["name"] for t in tools}))
         mcp_log = log.layers[-1]
         with tracer.start_as_current_span("system_prompt") as s:
-            full = prompt.build(slim_system, used, bool(tools))
+            user_lang = "Arabic" if re.search(r"[\u0600-\u06FF]", user_text) else "English"
+            full = prompt.build(slim_system, used, bool(tools), user_lang)
             before = len(system) // 4 if system else 0
             log.add("system_prompt", s, status="slimmed" if removed else "kept", removed_sections=removed,
                     approx_tokens_before=before, approx_tokens_after=len(full) // 4)

@@ -48,11 +48,15 @@ def engine():
 ENTITIES = ["PHONE", "NATIONAL_ID", "PERSON", "EMAIL_ADDRESS", "CREDIT_CARD", "IBAN_CODE"]
 NEVER_UNMASK = {"NATIONAL_ID", "CREDIT_CARD", "IBAN_CODE"}
 
+PLACES = {"cairo", "giza", "alexandria", "mansoura", "tanta", "zagazig", "ismailia", "suez", "port said", "luxor", "aswan", "hurghada", "sharm el sheikh", "maadi", "heliopolis", "nasr city", "new cairo", "sheikh zayed", "6th of october", "october", "dokki", "mohandessin", "zamalek", "egypt"}
+
 def _find(text):
     res = engine().analyze(text=text, language="en", entities=ENTITIES, score_threshold=0.5)
     # spaCy's English model guesses PERSON on Arabic words; for Arabic, trust only the self-introduction rule.
     res = [r for r in res if not (r.entity_type == "PERSON" and re.search(r"[\u0600-\u06FF]", text[r.start:r.end])
                                   and r.recognition_metadata.get("recognizer_name") != "self_name")]
+    # spaCy's small model also tags some Egyptian places as people (a live run masked "Giza").
+    res = [r for r in res if not (r.entity_type == "PERSON" and text[r.start:r.end].strip().lower() in PLACES)]
     res = sorted(res, key=lambda r: (r.start, -(r.end - r.start)))
     kept, last_end = [], -1
     for r in res:
