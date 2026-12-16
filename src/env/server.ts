@@ -82,15 +82,8 @@ export const env = createEnv({
     // when every free model failed, e.g. at the free daily cap. Unset = free
     // only. Spends OpenRouter credit, so set it only with the owner's yes.
     OPENROUTER_PAID_FALLBACK_MODEL: z.string().min(1).optional(),
-    // Optional agent tower (tools/agent-tower): an OpenAI-compatible API on the
-    // owner's PC that adds access, filtering, PII masking, cache, routing, RAG,
-    // tools, traces and evals in front of the same free models. Unset = off.
-    // When it fails or is unreachable, the agent falls back to OpenRouter.
-    AGENT_TOWER_URL: z.url().optional(),
-    AGENT_TOWER_KEY: z.string().min(1).optional(),
-    // Admin key of the same tower, used only by the AI monitor page (/ai-monitor)
-    // to read the tower's /monitor/api. Unset = the page says it is not set up.
-    AGENT_TOWER_ADMIN_KEY: z.string().min(1).optional(),
+    // The agent tower (tools/agent-tower) is configured on the Settings page
+    // (settings 00028-00030), not here, so its keys can be rotated.
 
     NODE_ENV: z
       .enum(["development", "test", "production"])

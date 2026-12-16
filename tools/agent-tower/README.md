@@ -33,11 +33,15 @@ Useful settings: `TOWER_MODEL_MODE=standin` (no network, checks plumbing), `TOWE
 (no model download), `TOWER_PG_URL` (Postgres with pgvector instead of SQLite), `TOWER_JUDGE=0`.
 
 The same view is on gateling.com at `/ai-monitor` (admins only). The site reads it through its own
-server, never the browser, so set `AGENT_TOWER_ADMIN_KEY` on Vercel to the tower's admin key, next to
-`AGENT_TOWER_URL` and `AGENT_TOWER_KEY` (the site key).
+server, never the browser. The tower's address and keys are settings on gateling.com's Settings page
+(Agent Tower Address, Site Key, Admin Key), not Vercel variables; the keys are stored encrypted.
 
-`TOWER_KEYS` must be set when the tower runs real models: the test keys in `config.py` are public and
-only work with `TOWER_MODEL_MODE=standin`. Without `TOWER_KEYS` every request is refused.
+Keys: start the tower with `TOWER_KEYS` and paste the same two keys into the Settings page once. Then
+press Rotate keys on `/ai-monitor` (or call the `rotate_agent_tower_keys` tool on the ops MCP server):
+the site makes two new random keys, sends the tower only their SHA-256 hashes (`POST /v1/tower/keys`,
+admin key), and saves the keys encrypted. From then on the tower keeps hashes in `data/keys.json` and
+ignores `TOWER_KEYS`; old keys keep working for 10 minutes. Delete `data/keys.json` to go back to
+`TOWER_KEYS`. The test keys in `config.py` are public and only work with `TOWER_MODEL_MODE=standin`.
 
 Thinking: `TOWER_THINKING_TOKENS` (default 600, at most half of `TOWER_MAX_TOKENS`) caps how much a
 model may think before it answers. `0` turns thinking off, as before 2026-12-16. Check a change with

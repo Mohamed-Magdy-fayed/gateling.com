@@ -4,11 +4,17 @@ const env = vi.hoisted(() => ({
   OPENROUTER_API_KEY: "sk-or-test-key" as string | undefined,
   OPENROUTER_MODEL: undefined as string | undefined,
   OPENROUTER_PAID_FALLBACK_MODEL: undefined as string | undefined,
-  AGENT_TOWER_URL: undefined as string | undefined,
-  AGENT_TOWER_KEY: undefined as string | undefined,
   BASE_URL: "https://gateling.test",
 }));
 vi.mock("@/env/server", () => ({ env }));
+const tower = vi.hoisted(() => ({
+  config: null as null | {
+    url: string;
+    siteKey: string;
+    adminKey: string | null;
+  },
+}));
+vi.mock("./tower-config", () => ({ getTowerConfig: async () => tower.config }));
 
 import {
   chatCompletion,
@@ -24,15 +30,17 @@ type Reply = { status?: number; body?: unknown; throws?: Error };
 function scripted(replies: Reply[]) {
   const queue = [...replies];
   const calls: Array<{ url: string; init: RequestInit }> = [];
-  const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-    calls.push({ url: String(url), init: init ?? {} });
-    const next = queue.shift();
-    if (!next) throw new Error("no scripted reply");
-    if (next.throws) throw next.throws;
-    return new Response(JSON.stringify(next.body ?? {}), {
-      status: next.status ?? 200,
-    });
-  }) as unknown as typeof fetch;
+  const fetchImpl = vi.fn(
+    async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init: init ?? {} });
+      const next = queue.shift();
+      if (!next) throw new Error("no scripted reply");
+      if (next.throws) throw next.throws;
+      return new Response(JSON.stringify(next.body ?? {}), {
+        status: next.status ?? 200,
+      });
+    },
+  ) as unknown as typeof fetch;
   return { fetchImpl, calls };
 }
 
@@ -82,22 +90,31 @@ describe("chatCompletion", () => {
   test("refuses to run without a key", async () => {
     env.OPENROUTER_API_KEY = undefined;
     const { fetchImpl } = scripted([]);
-    await expect(chatCompletion({ messages, fetchImpl })).rejects.toMatchObject({
-      code: "not_configured",
-    });
+    await expect(chatCompletion({ messages, fetchImpl })).rejects.toMatchObject(
+      {
+        code: "not_configured",
+      },
+    );
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  test.each([429, 500, 503])("retries once on %i and then succeeds", async (status) => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const { fetchImpl } = scripted([
-      { status, body: { error: { message: "busy" } } },
-      ok("{}"),
-    ]);
-    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
-    expect(result.attempts).toBe(2);
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-  });
+  test.each([429, 500, 503])(
+    "retries once on %i and then succeeds",
+    async (status) => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const { fetchImpl } = scripted([
+        { status, body: { error: { message: "busy" } } },
+        ok("{}"),
+      ]);
+      const result = await chatCompletion({
+        messages,
+        fetchImpl,
+        retryDelayMs: 0,
+      });
+      expect(result.attempts).toBe(2);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    },
+  );
 
   test("gives up after one retry and one fallback attempt", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -127,7 +144,11 @@ describe("chatCompletion", () => {
       { status: 200, body: { error: { code: 429, message: "rate limited" } } },
       ok("{}"),
     ]);
-    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    const result = await chatCompletion({
+      messages,
+      fetchImpl,
+      retryDelayMs: 0,
+    });
     expect(result.attempts).toBe(2);
   });
 
@@ -168,7 +189,9 @@ describe("chatCompletion", () => {
 
   test("never logs the key or the message text", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
     const { fetchImpl } = scripted([{ status: 503 }, { status: 503 }]);
     await chatCompletion({
       messages: [{ role: "user", content: "my secret question" }],
@@ -199,7 +222,11 @@ describe("fallback model", () => {
       { status: 429 },
       ok('{"reply":"hi"}', FALLBACK_OPENROUTER_MODEL),
     ]);
-    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    const result = await chatCompletion({
+      messages,
+      fetchImpl,
+      retryDelayMs: 0,
+    });
     expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
     expect(result.attempts).toBe(3);
     expect(usedModels(calls)).toEqual([
@@ -222,7 +249,11 @@ describe("fallback model", () => {
       { status: 503 },
       ok("{}", FALLBACK_OPENROUTER_MODEL),
     ]);
-    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    const result = await chatCompletion({
+      messages,
+      fetchImpl,
+      retryDelayMs: 0,
+    });
     expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
   });
 
@@ -233,7 +264,11 @@ describe("fallback model", () => {
       ok("  "),
       ok("{}", FALLBACK_OPENROUTER_MODEL),
     ]);
-    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    const result = await chatCompletion({
+      messages,
+      fetchImpl,
+      retryDelayMs: 0,
+    });
     expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
     expect(usedModels(calls).at(-1)).toBe(FALLBACK_OPENROUTER_MODEL);
   });
@@ -241,19 +276,23 @@ describe("fallback model", () => {
   test("falls back on a timeout", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     let n = 0;
-    const fetchImpl = vi.fn((_url: string | URL | Request, init?: RequestInit) => {
-      n += 1;
-      if (n === 1) {
-        return new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () =>
-            reject(new DOMException("aborted", "AbortError")),
-          );
-        });
-      }
-      return Promise.resolve(
-        new Response(JSON.stringify(ok("{}", FALLBACK_OPENROUTER_MODEL).body)),
-      );
-    }) as unknown as typeof fetch;
+    const fetchImpl = vi.fn(
+      (_url: string | URL | Request, init?: RequestInit) => {
+        n += 1;
+        if (n === 1) {
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError")),
+            );
+          });
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify(ok("{}", FALLBACK_OPENROUTER_MODEL).body),
+          ),
+        );
+      },
+    ) as unknown as typeof fetch;
     const result = await chatCompletion({ messages, fetchImpl, timeoutMs: 10 });
     expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
@@ -268,20 +307,24 @@ describe("fallback model", () => {
         );
       });
     let n = 0;
-    const fetchImpl = vi.fn((_url: string | URL | Request, init?: RequestInit) => {
-      n += 1;
-      if (n === 1) return hang(init);
-      // The fallback answers after the primary's timeout but within its own.
-      return new Promise<Response>((resolve) =>
-        setTimeout(
-          () =>
-            resolve(
-              new Response(JSON.stringify(ok("{}", FALLBACK_OPENROUTER_MODEL).body)),
-            ),
-          30,
-        ),
-      );
-    }) as unknown as typeof fetch;
+    const fetchImpl = vi.fn(
+      (_url: string | URL | Request, init?: RequestInit) => {
+        n += 1;
+        if (n === 1) return hang(init);
+        // The fallback answers after the primary's timeout but within its own.
+        return new Promise<Response>((resolve) =>
+          setTimeout(
+            () =>
+              resolve(
+                new Response(
+                  JSON.stringify(ok("{}", FALLBACK_OPENROUTER_MODEL).body),
+                ),
+              ),
+            30,
+          ),
+        );
+      },
+    ) as unknown as typeof fetch;
     const result = await chatCompletion({
       messages,
       fetchImpl,
@@ -298,7 +341,11 @@ describe("fallback model", () => {
       { throws: new Error("boom") },
       ok("{}", FALLBACK_OPENROUTER_MODEL),
     ]);
-    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    const result = await chatCompletion({
+      messages,
+      fetchImpl,
+      retryDelayMs: 0,
+    });
     expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
   });
 
@@ -313,7 +360,11 @@ describe("fallback model", () => {
   test("no fallback when the primary already is the fallback model", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     env.OPENROUTER_MODEL = FALLBACK_OPENROUTER_MODEL;
-    const { fetchImpl } = scripted([{ status: 429 }, { status: 429 }, ok("{}")]);
+    const { fetchImpl } = scripted([
+      { status: 429 },
+      { status: 429 },
+      ok("{}"),
+    ]);
     await expect(
       chatCompletion({ messages, fetchImpl, retryDelayMs: 0 }),
     ).rejects.toMatchObject({ code: "http", status: 429 });
@@ -346,7 +397,11 @@ describe("fallback model", () => {
       { status: 404 },
       ok('{"reply":"hi"}', FALLBACK_OPENROUTER_MODEL),
     ]);
-    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    const result = await chatCompletion({
+      messages,
+      fetchImpl,
+      retryDelayMs: 0,
+    });
     expect(result.model).toBe(FALLBACK_OPENROUTER_MODEL);
     expect(usedModels(calls)).toEqual([
       DEFAULT_OPENROUTER_MODEL,
@@ -356,7 +411,6 @@ describe("fallback model", () => {
       `[agent] openrouter fallback to ${FALLBACK_OPENROUTER_MODEL} (http 404)`,
     );
   });
-
 });
 
 describe("paid last step", () => {
@@ -387,7 +441,11 @@ describe("paid last step", () => {
       { status: 429 },
       ok('{"reply":"hi"}', PAID),
     ]);
-    const result = await chatCompletion({ messages, fetchImpl, retryDelayMs: 0 });
+    const result = await chatCompletion({
+      messages,
+      fetchImpl,
+      retryDelayMs: 0,
+    });
     expect(result.model).toBe(PAID);
     expect(usedModels(calls)).toEqual([
       DEFAULT_OPENROUTER_MODEL,
@@ -423,14 +481,16 @@ describe("parseModelJson", () => {
   });
 
   test("parses JSON wrapped in a code fence", () => {
-    expect(parseModelJson('```json\n{"reply":"x"}\n```')).toEqual({ reply: "x" });
+    expect(parseModelJson('```json\n{"reply":"x"}\n```')).toEqual({
+      reply: "x",
+    });
     expect(parseModelJson('```\n{"reply":"x"}\n```')).toEqual({ reply: "x" });
   });
 
   test("parses JSON with chatter around it", () => {
-    expect(parseModelJson('Sure! Here you go: {"reply":"x"} Hope it helps.')).toEqual(
-      { reply: "x" },
-    );
+    expect(
+      parseModelJson('Sure! Here you go: {"reply":"x"} Hope it helps.'),
+    ).toEqual({ reply: "x" });
   });
 
   test("returns undefined for anything that is not a JSON object", () => {
@@ -444,14 +504,18 @@ describe("parseModelJson", () => {
 
 describe("agent tower", () => {
   beforeEach(() => {
-    env.AGENT_TOWER_URL = undefined;
-    env.AGENT_TOWER_KEY = undefined;
+    tower.config = null;
   });
 
-  test("sends the chat to the tower with the sender id when it is set", async () => {
-    env.AGENT_TOWER_URL = "https://tower.test/";
-    env.AGENT_TOWER_KEY = "tower-key";
-    const { fetchImpl, calls } = scripted([ok('{"reply":"hi","action":{"type":"none"}}', "ultra")]);
+  test("sends the chat to the tower with the sender id when its settings are on", async () => {
+    tower.config = {
+      url: "https://tower.test",
+      siteKey: "tower-key",
+      adminKey: null,
+    };
+    const { fetchImpl, calls } = scripted([
+      ok('{"reply":"hi","action":{"type":"none"}}', "ultra"),
+    ]);
     const result = await chatCompletion({
       messages: [{ role: "user", content: "hello" }],
       senderId: "conv-1",
@@ -463,13 +527,21 @@ describe("agent tower", () => {
     expect(calls[0]?.url).toBe("https://tower.test/v1/chat/completions");
     const sent = JSON.parse(String(calls[0]?.init.body));
     expect(sent.user).toBe("conv-1");
-    expect((calls[0]?.init.headers as Record<string, string>).Authorization).toBe("Bearer tower-key");
+    expect(
+      (calls[0]?.init.headers as Record<string, string>).Authorization,
+    ).toBe("Bearer tower-key");
   });
 
   test("falls back to OpenRouter when the tower fails", async () => {
-    env.AGENT_TOWER_URL = "https://tower.test";
-    env.AGENT_TOWER_KEY = "tower-key";
-    const { fetchImpl, calls } = scripted([{ status: 502 }, ok('{"reply":"hi","action":{"type":"none"}}')]);
+    tower.config = {
+      url: "https://tower.test",
+      siteKey: "tower-key",
+      adminKey: null,
+    };
+    const { fetchImpl, calls } = scripted([
+      { status: 502 },
+      ok('{"reply":"hi","action":{"type":"none"}}'),
+    ]);
     const result = await chatCompletion({
       messages: [{ role: "user", content: "hello" }],
       fetchImpl,

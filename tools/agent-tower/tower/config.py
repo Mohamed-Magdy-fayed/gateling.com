@@ -1,5 +1,5 @@
 """Settings for the Hermes agent tower test. Everything comes from environment variables."""
-import hmac, os
+import os
 
 def _int(name, default):
     try:
@@ -44,14 +44,13 @@ def keys():
             out[secret.strip()] = role.strip()
     return out
 
+# After the first rotation from gateling.com, keys live as hashes in this file and TOWER_KEYS is ignored.
+KEYS_PATH = os.environ.get("TOWER_KEYS_PATH", os.path.join(os.path.dirname(__file__), "..", "data", "keys.json"))
+
 def role_for(key):
-    """The role of an API key, or None. Compares in constant time so the key can't be guessed by timing."""
-    key = (key or "").encode()
-    role = None
-    for secret, r in keys().items():
-        if secret and hmac.compare_digest(secret.encode(), key):
-            role = r
-    return role
+    """The role of an API key, or None (hashed key store, constant-time compare)."""
+    from . import keystore
+    return keystore.role_for(key)
 
 PER_SENDER_DAILY = _int("TOWER_PER_SENDER_DAILY", 30)
 GLOBAL_DAILY = _int("TOWER_GLOBAL_DAILY", 800)  # stays under OpenRouter's 1,000 free requests a day

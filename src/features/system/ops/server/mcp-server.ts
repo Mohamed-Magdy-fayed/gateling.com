@@ -101,6 +101,14 @@ export function buildOpsMcpServer(actor: ApiKeyActor, t: Translate): McpServer {
   );
 
   writeTool(
+    "rotate_agent_tower_keys",
+    "Rotate the agent tower keys",
+    "Replaces the site and admin keys of the agent tower on the owner's PC with new random ones. The tower stores only their hashes and the site stores them encrypted; nobody sees them, and the old keys keep working for 10 minutes. Returns `rotated`, `not_configured` (tower address or admin key not set on /settings) or `failed` with a reason. Safe to run on a schedule; if it fails with `save_failed`, run it again within 10 minutes.",
+    z.object({}),
+    () => caller.agentMonitor.rotateKeys(),
+  );
+
+  writeTool(
     "add_ops_note",
     "Add a note to the log",
     "Append a note (level info, warn or error) to a source's log, for example what you changed or what you found. The source must already exist.",

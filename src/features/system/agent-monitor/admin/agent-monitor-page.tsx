@@ -1,9 +1,10 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
-import { ActivityIcon, TriangleAlertIcon } from "lucide-react";
+import { ActivityIcon, KeyRoundIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -30,13 +31,13 @@ import { textDirection } from "@/features/core/chat-widget/text-direction";
 import { useTranslation } from "@/features/core/i18n/client";
 import { useTRPC } from "@/integrations/trpc/client";
 import { withLatinDigits } from "@/lib/intl-locale";
-
 import {
   limitUsedPercent,
   type TowerLayer,
   type TowerRequest,
   type TowerSnapshot,
 } from "../lib/snapshot";
+import type { RotationResult } from "../server/rotate";
 
 const REFRESH_MS = 3_000;
 const EXCERPT_CHARS = 140;
@@ -110,7 +111,59 @@ export function AgentMonitorPage() {
       ) : (
         <SnapshotView snapshot={snapshot.data.snapshot} />
       )}
+
+      {snapshot.data && snapshot.data.state !== "not_configured" ? (
+        <RotateKeysCard />
+      ) : null}
     </div>
+  );
+}
+
+const ROTATE_FAILED = {
+  unreachable: "agentMonitor.rotateFailedUnreachable",
+  timeout: "agentMonitor.rotateFailedTimeout",
+  forbidden: "agentMonitor.rotateFailedForbidden",
+  rejected: "agentMonitor.rotateFailedRejected",
+  save_failed: "agentMonitor.rotateFailedSaveFailed",
+} as const;
+
+function RotateKeysCard() {
+  const { t } = useTranslation();
+  const trpc = useTRPC();
+  const rotate = useMutation({
+    ...trpc.agentMonitor.rotateKeys.mutationOptions(),
+    onSuccess: (result: RotationResult) => {
+      if (result.state === "rotated") toast.success(t("agentMonitor.rotated"));
+      else if (result.state === "not_configured")
+        toast.error(t("agentMonitor.rotateNotConfigured"));
+      else toast.error(t(ROTATE_FAILED[result.reason]));
+    },
+    onError: () => toast.error(t("agentMonitor.loadFailed")),
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <KeyRoundIcon className="size-4 shrink-0" aria-hidden />
+          {t("agentMonitor.keysTitle")}
+        </CardTitle>
+        <CardDescription className="max-w-prose text-pretty">
+          {t("agentMonitor.keysBody")}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button
+          variant="outline"
+          disabled={rotate.isPending}
+          onClick={() => rotate.mutate()}
+        >
+          {rotate.isPending
+            ? t("agentMonitor.rotating")
+            : t("agentMonitor.rotate")}
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 

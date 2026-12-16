@@ -46,6 +46,22 @@ async def chat(request: Request, authorization: str = Header(default="")):
         "tower": {"trace_id": out["trace_id"], "total_ms": out["total_ms"], "layers": out["layers"]},
     })
 
+@app.post("/v1/tower/keys")
+async def rotate_keys(request: Request, authorization: str = Header(default="")):
+    """Key rotation (admin key only). Body: site_sha256, admin_sha256 (SHA-256 hex of the new keys),
+    grace_seconds (how long the current keys keep working, at most 3600). gateling.com calls this."""
+    if config.role_for(authorization.removeprefix("Bearer ").strip()) != "admin":
+        return JSONResponse({"error": "admin only"}, status_code=403)
+    try:
+        body = await request.json()
+    except ValueError:
+        return JSONResponse({"error": "JSON body required"}, status_code=400)
+    from . import keystore
+    error = keystore.rotate(body.get("site_sha256"), body.get("admin_sha256"), body.get("grace_seconds", 600))
+    if error:
+        return JSONResponse({"error": error}, status_code=400)
+    return {"ok": True}
+
 @app.post("/v1/tower/reset")
 async def reset(authorization: str = Header(default="")):
     """Test helper (admin key only): clears the answer cache, limits and strikes."""

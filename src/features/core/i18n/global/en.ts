@@ -729,6 +729,15 @@ export default {
     settingName00027: 'Agent "Still Working" Notice After (Seconds)',
     settingDesc00027:
       'Seconds the AI may take on a reply before the customer gets the "still working on it" message. Raise it if that message often arrives just before the reply; 0 turns it off.',
+    settingName00028: "Agent Tower Address",
+    settingDesc00028:
+      "Address of the agent tower on your PC (its tunnel, https). When active and both tower keys are set, the site AI answers through the tower; otherwise it calls OpenRouter directly.",
+    settingName00029: "Agent Tower Site Key",
+    settingDesc00029:
+      "The key the site sends with every customer message to the tower. Stored encrypted and never shown again. Rotate it from the AI monitor page.",
+    settingName00030: "Agent Tower Admin Key",
+    settingDesc00030:
+      "The tower's admin key, used by the AI monitor and to rotate the keys. Stored encrypted and never shown again.",
     settingsSecretSet: "Set (hidden)",
     settingsSecretNotSet: "Not set",
     settingsSecretPlaceholder: "Paste a new value to replace the stored one",

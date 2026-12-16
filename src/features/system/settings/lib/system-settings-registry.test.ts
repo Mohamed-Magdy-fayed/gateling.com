@@ -35,13 +35,15 @@ describe("system settings registry", () => {
     expect(isSecretSystemSetting("99999")).toBe(false);
   });
 
-  test("the Meetings and WaPilot credentials are secrets; nothing else is", () => {
+  test("the Meetings, WaPilot and agent tower credentials are secrets; nothing else is", () => {
     expect(SECRET_SYSTEM_SETTING_CODES.sort()).toEqual(
       [
         SYSTEM_SETTING_CODE.WAPILOT_API_TOKEN,
         SYSTEM_SETTING_CODE.WAPILOT_WEBHOOK_SECRET,
         SYSTEM_SETTING_CODE.MEETINGS_API_KEY,
         SYSTEM_SETTING_CODE.MEETINGS_WEBHOOK_SECRET,
+        SYSTEM_SETTING_CODE.AGENT_TOWER_SITE_KEY,
+        SYSTEM_SETTING_CODE.AGENT_TOWER_ADMIN_KEY,
       ].sort(),
     );
     expect(isSecretSystemSetting(SYSTEM_SETTING_CODE.MEETINGS_API_URL)).toBe(
@@ -118,5 +120,24 @@ describe("system settings registry", () => {
     expect(def?.editable).toEqual({ isActive: true });
     expect(def?.seed).toEqual({ isActive: true });
     expect(def?.isSecret).toBeUndefined();
+  });
+
+  test("the agent tower settings: an address switch and two encrypted secret keys", () => {
+    const address = getSystemSettingDefinition(
+      SYSTEM_SETTING_CODE.AGENT_TOWER_URL,
+    );
+    expect(address?.code).toBe("00028");
+    expect(address?.editable).toEqual({ isActive: true, value: true });
+    expect(address?.seed).toEqual({ isActive: false, value: null });
+    expect(address?.validateValue?.("http://tower.example")).toBe(false);
+    for (const code of [
+      SYSTEM_SETTING_CODE.AGENT_TOWER_SITE_KEY,
+      SYSTEM_SETTING_CODE.AGENT_TOWER_ADMIN_KEY,
+    ]) {
+      const def = getSystemSettingDefinition(code);
+      expect(def?.isSecret).toBe(true);
+      expect(def?.encryptAtRest).toBe(true);
+      expect(def?.editable).toEqual({ value: true });
+    }
   });
 });
