@@ -3,3 +3,4 @@ tower-keys.txt
 tower.env
 public-url.txt
 logs/
+site.env
