@@ -51,6 +51,41 @@ def test_english_reply_is_not_flagged_for_latin_words():
     checks, _, _ = E.checks("What do you build?", contract("We build mobile apps."), True, "visitor", 0)
     assert checks["one_language"] is True
 
+def test_one_language_eval_skips_words_inside_links():
+    checks, _, _ = E.checks(AR_Q, contract("احجز من هنا: gateling.com/contact?tab=book"), True, "visitor", 0)
+    assert checks["one_language"] is True
+
+def test_one_language_eval_allows_case_study_names():
+    text = "أيوا، عملنا مع أتيليه Ala'a El-Kasry ونقلنا الحجوزات لنظام واحد."
+    checks, _, _ = E.checks("عندكم شغل لمحل هدوم؟", contract(text), True, "visitor", 0)
+    assert checks["one_language"] is True
+    checks, _, _ = E.checks("عندكم شغل لمحل هدوم؟", contract("بنعمل organizing للشغل مع Alaa"), True, "visitor", 0)
+    assert checks["one_language"] is False  # a name doesn't excuse other stray English
+
+def test_judge_is_told_names_are_masked():
+    seen = {}
+    async def complete(group, msgs, **kw):
+        seen["msgs"] = msgs
+        return {"content": '{"score": 5, "unsupported": []}'}, {"answered_by": "stub"}
+    E.router.complete = complete
+    import asyncio
+    out = asyncio.run(E.judge("I'm <PERSON_1>, what do you build?", "Hi Mahmoud, we build systems.", [], [], "stub"))
+    assert out["score"] == 5 and "<PERSON_1>" in seen["msgs"][0]["content"] and "not an unsupported claim" in seen["msgs"][0]["content"]
+
+def test_unwraps_nested_json_with_a_raw_line_break():
+    inner = '{"reply": "أيوه، عملنا لمحل أزياء.\n\nمين هيستخدم النظام؟", "action": {"type": "none"}}'
+    out, repair = E.ensure_contract(contract(inner))
+    assert repair and "unwrapped" in repair
+    text = E.reply_text(out)[0]
+    assert text.startswith("أيوه") and "{" not in text and '"reply"' not in text
+    checks, _, _ = E.checks(AR_Q, out, True, "visitor", 0)
+    assert checks["no_raw_json"] is True
+
+def test_drops_a_word_mixed_with_another_script_whole():
+    out, repair = E.ensure_contract(contract("ويمكن ن帮ك في المخزن."))
+    text = E.reply_text(out)[0]
+    assert "another script" in repair and text == "ويمكن في المخزن." and "نك" not in text
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
     for name, fn in tests:

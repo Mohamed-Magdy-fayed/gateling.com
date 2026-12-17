@@ -7,16 +7,17 @@ def _int(name, default):
     except ValueError:
         return default
 
-# Model layer: the free OpenRouter models Hermes uses (ids from gateling.com openrouter.ts, 2026-12-16).
+# Model layer: free OpenRouter models. Muse Ember left the free tier on 2026-12-16; Nemotron Lightning
+# replaced it as the last fallback after the 2026-12-17 PC test (it was never needed in that test).
 MODELS = {
     "ultra": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
     "supervl": "openrouter/nvidia/nemotron-3.5-super-vl:free",
-    "muse": "openrouter/meta/muse-ember-1.1:free",
+    "lightning": "openrouter/nvidia/nemotron-3.5-lightning:free",
 }
 # Router groups: first entry tried first, the rest are fallbacks in order.
 ROUTES = {
-    "fast": ["muse", "supervl", "ultra"],
-    "strong": ["ultra", "supervl"],
+    "fast": ["supervl", "lightning", "ultra"],
+    "strong": ["ultra", "supervl", "lightning"],
 }
 # Set TOWER_BROKEN_PRIMARY=1 to put a non-existent model first in each group (tests the fallback).
 BROKEN_PRIMARY = os.environ.get("TOWER_BROKEN_PRIMARY") == "1"
@@ -24,10 +25,11 @@ BROKEN_PRIMARY = os.environ.get("TOWER_BROKEN_PRIMARY") == "1"
 MODEL_MODE = os.environ.get("TOWER_MODEL_MODE", "live")  # live | standin
 MODEL_TIMEOUT_S = _int("TOWER_MODEL_TIMEOUT_S", 25)
 MAX_TOKENS = _int("TOWER_MAX_TOKENS", 2000)
-# Thinking: how many tokens a model may spend thinking before it answers. 0 turns thinking off
-# (the rule until 2026-12-16). The cap keeps replies quick and leaves room in MAX_TOKENS for the answer;
-# a model that still returns nothing falls through to the next model in its group, as before.
-THINKING_TOKENS = max(0, min(_int("TOWER_THINKING_TOKENS", 600), MAX_TOKENS // 2))
+# Thinking: how many tokens a model may spend thinking before it answers. 0 (the default) turns thinking off:
+# in the 2026-12-17 PC test a 600-token cap made replies about 3x slower (avg model step 14 s vs 5 s) with no
+# better judge scores. A cap keeps room in MAX_TOKENS for the answer; a model that returns nothing falls
+# through to the next model in its group.
+THINKING_TOKENS = max(0, min(_int("TOWER_THINKING_TOKENS", 0), MAX_TOKENS // 2))
 JUDGE = os.environ.get("TOWER_JUDGE", "1") == "1"
 
 # Access layer. TOWER_KEYS="site:<secret>,admin:<secret>"

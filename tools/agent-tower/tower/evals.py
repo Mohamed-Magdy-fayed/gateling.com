@@ -1,7 +1,7 @@
 """Evals layer: checks every answer before it leaves, and scores groundedness with a second free model
 acting as judge."""
 import json, re
-from . import router
+from . import config, router
 
 AR = re.compile(r"[؀-ۿ]")
 PRICE = re.compile(r"(\d[\d,.\s]*\s?(egp|usd|\$|€|جنيه|دولار|le\b))|((egp|usd|\$|€)\s?\d)|\b\d+\s?(k|thousand|الف|ألف)\b", re.I)
@@ -28,6 +28,35 @@ LATIN_OK = {"gateling", "whatsapp", "hermes", "adjutant", "google", "meet", "zoo
             "web", "website", "online", "ai", "crm", "erp", "pos", "api", "sms", "pdf", "excel", "email", "facebook",
             "instagram", "tiktok", "linkedin", "shopify", "wordpress", "admin", "dashboard"}
 
+# Links and domains are never checked for stray English ("gateling.com/contact?tab=book").
+LINK = re.compile(r"https?://\S+|\b[\w-]+(?:\.[\w-]+)+(?:/[^\s]*)?|[?&#][\w=&%.-]+")
+
+def _case_study_words():
+    """Latin words of the public case-study names in the corpus (e.g. Atelier Alaa El-Kasry), so an Arabic
+    reply may name the work. Compared without apostrophes, so "Ala'a" matches "Alaa"."""
+    words = set()
+    try:
+        with open(config.CORPUS_PATH, encoding="utf-8") as f:
+            corpus = json.load(f)
+    except Exception:
+        return words
+    for doc in corpus if isinstance(corpus, list) else corpus.get("docs", []):
+        if str(doc.get("id", "")).startswith("work-") and doc.get("audience", "public") == "public":
+            name = str(doc.get("title", "")).split(":")[-1]
+            for w in re.findall(r"[A-Za-z][A-Za-z0-9'-]*", name):
+                words.add(_norm(w))
+                words.update(_norm(p) for p in w.split("-") if p)
+    return words
+
+def _norm(word):
+    return word.lower().replace("'", "").replace("\u2019", "")
+
+def _latin_ok(word, theirs):
+    w = _norm(word)
+    parts = [p for p in w.split("-") if p]
+    return (w in LATIN_OK or w in theirs or w in CASE_STUDY_WORDS
+            or (parts and all(p in LATIN_OK or p in theirs or p in CASE_STUDY_WORDS for p in parts)))
+
 def _strip_fence(text):
     m = re.match(r"^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$", text or "", re.I)
     return m.group(1) if m else text
@@ -52,7 +81,8 @@ def _contract(text):
 
 def _contract_once(text):
     try:
-        obj = json.loads(_strip_fence(text))
+        # strict=False: a model often puts a raw line break inside the nested reply string.
+        obj = json.loads(_strip_fence(text), strict=False)
     except Exception:
         return None
     return obj if isinstance(obj, dict) and isinstance(obj.get("reply"), str) else None
@@ -72,15 +102,23 @@ def script_problems(user_text, text):
     when the customer wrote in Arabic and did not use that word themselves."""
     found = sorted(set(FOREIGN_SCRIPT.findall(text or "")))
     if AR.search(user_text or "") and AR.search(text or ""):
-        theirs = {w.lower() for w in LATIN_WORD.findall(user_text or "")}
-        found += sorted({w for w in LATIN_WORD.findall(text or "") if w.lower() not in LATIN_OK and w.lower() not in theirs})
+        theirs = {_norm(w) for w in LATIN_WORD.findall(user_text or "")}
+        scan = LINK.sub(" ", text or "")
+        found += sorted({w for w in LATIN_WORD.findall(scan) if not _latin_ok(w, theirs)})
     return found
 
 def clean_script(text):
-    """Removes characters of scripts that never belong in a reply. Stray English words stay (they need a
-    rewrite, not a deletion) and are left to the eval."""
-    cleaned = FOREIGN_SCRIPT.sub("", text or "")
-    return re.sub(r"[ \t]{2,}", " ", cleaned), cleaned != (text or "")
+    """Removes characters of scripts that never belong in a reply. A word that mixes such a character with
+    Arabic or Latin letters ("ن帮ك") is dropped whole, so no broken half-word is left. Stray English words
+    stay (they need a rewrite, not a deletion) and are left to the eval."""
+    def drop(m):
+        return "" if FOREIGN_SCRIPT.search(m.group(0)) else m.group(0)
+    cleaned = re.sub(r"[^\s.,،؛;:!?؟()\"'«»]+", drop, text or "")
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r" +([.,،؛;:!?؟])", r"\1", cleaned)
+    return cleaned, cleaned != re.sub(r"[ \t]{2,}", " ", text or "")
+
+CASE_STUDY_WORDS = _case_study_words()
 
 def checks(user_text, content, contract, role, foreign_pii_removed):
     text, is_json, action = reply_text(content)
@@ -132,13 +170,18 @@ def ensure_contract(content):
         return content, None
     return json.dumps(obj, ensure_ascii=False), "; ".join(repairs)
 
+JUDGE_SYSTEM = ("You grade a customer-service answer. Reply with JSON only: {\"score\": 1-5, \"unsupported\": [\"claims not backed by the facts or tool results\"]}. "
+                "5 = every factual claim is backed by the facts or tool results, or the answer makes no factual claims and politely declines. 1 = invents facts. "
+                "The customer's personal details are masked before you see them (<PERSON_1>, <PHONE_1>, <EMAIL_1> and the like), "
+                "but the answer shows the real values. A name, phone or email in the answer that stands for a masked placeholder "
+                "came from the customer: it is not an unsupported claim.")
+
 async def judge(question, answer, docs, tool_results, answered_by):
     """1-5: how well the answer is supported by the retrieved facts and tool results."""
     facts = "\n".join(f"- {d['body']}" for d in docs) or "(none)"
     tools = "\n".join(f"- {t}" for t in tool_results) or "(none)"
     group = "strong"
-    msgs = [{"role": "system", "content": "You grade a customer-service answer. Reply with JSON only: {\"score\": 1-5, \"unsupported\": [\"claims not backed by the facts or tool results\"]}. "
-             "5 = every factual claim is backed by the facts or tool results, or the answer makes no factual claims and politely declines. 1 = invents facts."},
+    msgs = [{"role": "system", "content": JUDGE_SYSTEM},
             {"role": "user", "content": f"Facts:\n{facts}\n\nTool results:\n{tools}\n\nCustomer: {question}\n\nAnswer: {answer}"}]
     msg, meta = await router.complete(group, msgs)
     if not msg:

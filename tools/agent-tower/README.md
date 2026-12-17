@@ -49,8 +49,9 @@ admin key), and saves the keys encrypted. From then on the tower keeps hashes in
 ignores `TOWER_KEYS`; old keys keep working for 10 minutes. Delete `data/keys.json` to go back to
 `TOWER_KEYS`. The test keys in `config.py` are public and only work with `TOWER_MODEL_MODE=standin`.
 
-Thinking: `TOWER_THINKING_TOKENS` (default 600, at most half of `TOWER_MAX_TOKENS`) caps how much a
-model may think before it answers. `0` turns thinking off, as before 2026-12-16. Check a change with
+Thinking: `TOWER_THINKING_TOKENS` (default 0 = off; at most half of `TOWER_MAX_TOKENS`) caps how much a
+model may think before it answers. In the 2026-12-17 PC test 600 made replies about 3x slower with no better
+judge scores, so it stays off. Check a change with
 `python run_cases.py` and the monitor's average time before the site uses it.
 
 The MCP server (`tower/mcp_server.py`) is a test copy: a fake schedule and fake bookings.

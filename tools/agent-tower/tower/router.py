@@ -50,7 +50,7 @@ async def complete(group, messages, tools=None, broken=False, json_mode=False):
                     kwargs["response_format"] = {"type": "json_object"}
                 # Thinking is capped at THINKING_TOKENS so a reasoning model cannot spend the whole budget
                 # thinking (Nemotron did with reasoning uncapped). With THINKING_TOKENS=0 reasoning is off,
-                # except for Muse Ember, which refuses requests with reasoning off.
+                # except for Muse Ember (no longer in MODELS), which refused requests with reasoning off.
                 if config.THINKING_TOKENS > 0:
                     kwargs["extra_body"] = {"reasoning": {"max_tokens": config.THINKING_TOKENS, "exclude": True}}
                 elif name != "muse":
