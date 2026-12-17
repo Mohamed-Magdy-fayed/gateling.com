@@ -16,19 +16,19 @@ import { getTowerConfig } from "./tower-config";
 
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 /**
- * Primary model. Muse Ember (Hermes's primary) was tried first on 2026-12-15
- * and dropped for the site: with reasoning off it refused every request
- * (400), and with reasoning on it ran past the 12 s limit on the site's long
- * instructions. Nemotron Ultra answered live in about 3-9 s.
+ * Primary model. Muse Ember was dropped for the site on 2026-12-15 (it refused
+ * requests with reasoning off and ran past the limit with it on). Nemotron
+ * Ultra went first after that, but on 2026-12-15/16 it ran past its limit on
+ * every PC test call (25 s) and the live replies took about 17 s (Ultra's
+ * 12 s limit, then Super VL). Super VL answered every time, so it goes first.
  */
-export const DEFAULT_OPENROUTER_MODEL =
-  "nvidia/nemotron-3-ultra-550b-a55b:free";
+export const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 /**
  * One attempt on this model when the primary fails in a retryable way or
- * refuses the request: the model the site used before 2026-12-15, known to
- * accept this client's request (JSON format, reasoning off).
+ * refuses the request. Known to accept this client's request (JSON format,
+ * reasoning off), just slow on the free tier.
  */
-export const FALLBACK_OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
+export const FALLBACK_OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free";
 
 /** Only free models may run: an id ending in ":free" or the free router. */
 export function isFreeModel(model: string): boolean {
@@ -41,7 +41,8 @@ export function isFreeModel(model: string): boolean {
 export const OPENROUTER_TIMEOUT_MS = 12_000;
 /**
  * The fallback and the paid step get longer: they are the last chance, and a
- * 2026-12-15 test saw Nemotron Ultra take up to 21 s on one of three calls.
+ * 2026-12-15 test saw Nemotron Ultra take up to 21 s on one of three calls
+ * (it is the fallback now, so it gets this longer limit).
  */
 export const FALLBACK_TIMEOUT_MS = 20_000;
 const RETRY_DELAY_MS = 800;

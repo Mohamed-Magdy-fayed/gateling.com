@@ -72,7 +72,7 @@ describe("chatCompletion", () => {
     const headers = calls[0].init.headers as Record<string, string>;
     expect(headers.Authorization).toBe("Bearer sk-or-test-key");
     const body = JSON.parse(String(calls[0].init.body));
-    expect(body.model).toBe("nvidia/nemotron-3-ultra-550b-a55b:free");
+    expect(body.model).toBe("nvidia/nemotron-3.5-super-vl:free");
     expect(body.reasoning).toEqual({ enabled: false });
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages).toEqual(messages);
@@ -208,11 +208,11 @@ describe("fallback model", () => {
   const usedModels = (calls: Array<{ init: RequestInit }>) =>
     calls.map((c) => JSON.parse(String(c.init.body)).model);
 
-  test("the default is Nemotron Ultra and the fallback is super-vl", () => {
-    expect(DEFAULT_OPENROUTER_MODEL).toBe(
+  test("the default is super-vl and the fallback is Nemotron Ultra", () => {
+    expect(DEFAULT_OPENROUTER_MODEL).toBe("nvidia/nemotron-3.5-super-vl:free");
+    expect(FALLBACK_OPENROUTER_MODEL).toBe(
       "nvidia/nemotron-3-ultra-550b-a55b:free",
     );
-    expect(FALLBACK_OPENROUTER_MODEL).toBe("nvidia/nemotron-3.5-super-vl:free");
   });
 
   test("falls back after the primary's retry fails on 429 and reports the model used", async () => {
