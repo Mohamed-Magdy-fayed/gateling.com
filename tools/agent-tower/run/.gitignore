@@ -1,0 +1,6 @@
+# Secrets and machine state: never commit.
+tower-keys.txt
+tower.env
+public-url.txt
+logs/
+site.env

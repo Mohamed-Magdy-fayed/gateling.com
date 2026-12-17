@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from .pipeline import Tower
-from . import config, monitor, vectors
+from . import config, hermes_forward, monitor, vectors
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 state = {}
@@ -24,6 +24,7 @@ async def lifespan(app):
             yield
 
 app = FastAPI(title="Hermes agent tower (test)", lifespan=lifespan)
+hermes_forward.register(app)  # /whatsapp/webhook -> the Hermes gateway on 8090, unchanged
 
 @app.get("/health")
 async def health():
