@@ -3,18 +3,19 @@ import { eq, inArray } from "drizzle-orm";
 import { revalidateTag } from "next/cache";
 
 import { SettingsTable } from "@/drizzle/schema";
+import { env } from "@/env/server";
 import {
   getSystemSettingDefinition,
   isSystemSettingCode,
 } from "@/features/system/settings/lib/system-settings-registry";
 import { handleDatabaseError } from "@/integrations/trpc/db-error";
-
+import { getPublicSettingsTag } from "./public-settings";
 import type {
   SettingBulkSetActiveInput,
   SettingSetActiveInput,
   SettingUpdateInput,
 } from "./schemas";
-import { getPublicSettingsTag } from "./public-settings";
+import { sealSecret } from "./secret-box";
 import {
   assertAdminRole,
   getRequiredSession,
@@ -67,7 +68,10 @@ function assertEditableFields(
         message: "Invalid value for this setting",
       });
     }
-    patch.value = value;
+    patch.value =
+      value && def.encryptAtRest
+        ? sealSecret(value, env.JWT_SECRET_KEY)
+        : value;
   }
 
   if (input.amount !== undefined) {

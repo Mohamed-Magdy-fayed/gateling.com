@@ -82,6 +82,8 @@ export const env = createEnv({
     // when every free model failed, e.g. at the free daily cap. Unset = free
     // only. Spends OpenRouter credit, so set it only with the owner's yes.
     OPENROUTER_PAID_FALLBACK_MODEL: z.string().min(1).optional(),
+    // The agent tower (tools/agent-tower) is configured on the Settings page
+    // (settings 00028-00030), not here, so its keys can be rotated.
 
     NODE_ENV: z
       .enum(["development", "test", "production"])

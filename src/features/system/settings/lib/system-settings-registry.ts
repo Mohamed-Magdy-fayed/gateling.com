@@ -19,6 +19,12 @@ export const DEFAULT_BOOKING_BOT_SLOTS_PER_DAY = 3;
 export const DEFAULT_AGENT_CALLS_PER_SENDER_DAILY = 40;
 export const DEFAULT_AGENT_CALLS_GLOBAL_DAILY = 900;
 export const DEFAULT_AGENT_STRIKES_BEFORE_MUTE = 3;
+/**
+ * Seconds a model reply may take before the customer gets the "still working
+ * on it" notice. 20 s leaves room for a reply with some thinking; 0 turns the
+ * notice off.
+ */
+export const DEFAULT_AGENT_BUSY_NOTICE_SECONDS = 20;
 
 export const DEFAULT_MEETINGS_API_URL = "https://meetings.gateling.com";
 
@@ -49,6 +55,10 @@ export const SYSTEM_SETTING_CODE = {
   AGENT_CALLS_GLOBAL_DAILY: "00024",
   AGENT_STRIKES_BEFORE_MUTE: "00025",
   AGENT_WHATSAPP_ENABLED: "00026",
+  AGENT_BUSY_NOTICE_SECONDS: "00027",
+  AGENT_TOWER_URL: "00028",
+  AGENT_TOWER_SITE_KEY: "00029",
+  AGENT_TOWER_ADMIN_KEY: "00030",
 } as const;
 
 export type SystemSettingCode =
@@ -81,6 +91,10 @@ export const SYSTEM_SETTING_CODES: SystemSettingCode[] = [
   SYSTEM_SETTING_CODE.AGENT_CALLS_GLOBAL_DAILY,
   SYSTEM_SETTING_CODE.AGENT_STRIKES_BEFORE_MUTE,
   SYSTEM_SETTING_CODE.AGENT_WHATSAPP_ENABLED,
+  SYSTEM_SETTING_CODE.AGENT_BUSY_NOTICE_SECONDS,
+  SYSTEM_SETTING_CODE.AGENT_TOWER_URL,
+  SYSTEM_SETTING_CODE.AGENT_TOWER_SITE_KEY,
+  SYSTEM_SETTING_CODE.AGENT_TOWER_ADMIN_KEY,
 ];
 
 export type SystemSettingDefinition = {
@@ -112,7 +126,11 @@ export type SystemSettingDefinition = {
     | "settingName00023"
     | "settingName00024"
     | "settingName00025"
-    | "settingName00026";
+    | "settingName00026"
+    | "settingName00027"
+    | "settingName00028"
+    | "settingName00029"
+    | "settingName00030";
   descriptionKey:
     | "settingDesc00001"
     | "settingDesc00002"
@@ -139,7 +157,11 @@ export type SystemSettingDefinition = {
     | "settingDesc00023"
     | "settingDesc00024"
     | "settingDesc00025"
-    | "settingDesc00026";
+    | "settingDesc00026"
+    | "settingDesc00027"
+    | "settingDesc00028"
+    | "settingDesc00029"
+    | "settingDesc00030";
   descriptionEn: string;
   /**
    * A credential for another system (API token, webhook secret). Never
@@ -148,6 +170,11 @@ export type SystemSettingDefinition = {
    * admin who needs to see one again rotates it on the issuing system.
    */
   isSecret?: boolean;
+  /**
+   * Stored encrypted (settings/server/secret-box.ts) because the server must
+   * read it back to send it on, so a one-way hash cannot work. Implies a secret.
+   */
+  encryptAtRest?: boolean;
   editable: {
     isActive?: boolean;
     value?: boolean;
@@ -476,6 +503,51 @@ export const SYSTEM_SETTINGS: SystemSettingDefinition[] = [
       "When active, the AI agent answers customers who message the business WhatsApp number. When inactive, their messages are forwarded to Hermes instead. Your own number always goes to Hermes.",
     editable: { isActive: true },
     seed: { isActive: true },
+  },
+  {
+    code: SYSTEM_SETTING_CODE.AGENT_BUSY_NOTICE_SECONDS,
+    label: "policy",
+    nameKey: "settingName00027",
+    descriptionKey: "settingDesc00027",
+    descriptionEn:
+      'Seconds the AI may take on a reply before the customer gets the "still working on it" message. 0 turns that message off.',
+    editable: { amount: true },
+    seed: { isActive: true, amount: DEFAULT_AGENT_BUSY_NOTICE_SECONDS },
+  },
+  {
+    code: SYSTEM_SETTING_CODE.AGENT_TOWER_URL,
+    label: "integration",
+    nameKey: "settingName00028",
+    descriptionKey: "settingDesc00028",
+    descriptionEn:
+      "Address of the agent tower on the owner's PC (its tunnel). When active and its keys are set, the site AI answers through the tower; otherwise it calls OpenRouter directly.",
+    editable: { isActive: true, value: true },
+    seed: { isActive: false, value: null },
+    validateValue: isAllowedMeetingsApiUrl,
+  },
+  {
+    code: SYSTEM_SETTING_CODE.AGENT_TOWER_SITE_KEY,
+    label: "integration",
+    nameKey: "settingName00029",
+    descriptionKey: "settingDesc00029",
+    descriptionEn:
+      "The tower's site key, sent with every customer message. Stored encrypted, never shown again. Rotate it from the AI monitor page.",
+    isSecret: true,
+    encryptAtRest: true,
+    editable: { value: true },
+    seed: { isActive: true, value: null },
+  },
+  {
+    code: SYSTEM_SETTING_CODE.AGENT_TOWER_ADMIN_KEY,
+    label: "integration",
+    nameKey: "settingName00030",
+    descriptionKey: "settingDesc00030",
+    descriptionEn:
+      "The tower's admin key, used for the AI monitor and to rotate the keys. Stored encrypted, never shown again.",
+    isSecret: true,
+    encryptAtRest: true,
+    editable: { value: true },
+    seed: { isActive: true, value: null },
   },
 ];
 

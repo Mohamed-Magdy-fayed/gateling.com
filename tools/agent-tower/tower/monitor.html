@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hermes tower monitor</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f7f7f5; --panel:#fff; --line:#e3e2de; --text:#1f1f1d; --muted:#6b6a66;
+          --ok:#1f7a4d; --bad:#b3261e; --info:#1f5fa8; --warn:#9a6700; --skip:#8a8984; --sel:#eef3fb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#191918; --panel:#222220; --line:#363633; --text:#ecebe7; --muted:#a3a29d;
+          --ok:#5cc28f; --bad:#f08a80; --info:#7fb0ee; --warn:#e0b54f; --skip:#8d8c87; --sel:#24303f; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--skip); display:inline-block; margin-right:6px; }
+  .dot.on { background:var(--ok); }
+  .stats { display:flex; gap:20px; flex-wrap:wrap; margin-left:auto; }
+  .stat b { display:block; font-size:18px; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--muted); font-size:12px; }
+  main { display:grid; grid-template-columns: minmax(280px, 380px) 1fr; height: calc(100vh - 64px); }
+  #list { border-right:1px solid var(--line); overflow:auto; }
+  .item { padding:10px 14px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .item:hover { background:var(--sel); }
+  .item.sel { background:var(--sel); }
+  .item .top { display:flex; justify-content:space-between; gap:8px; color:var(--muted); font-size:12px; }
+  .item .msg { margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .now { margin-top:3px; color:var(--info); font-size:12px; }
+  .tag { font-size:11px; padding:1px 7px; border-radius:10px; border:1px solid currentColor; white-space:nowrap; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .info { color:var(--info); } .warn { color:var(--warn); } .skip { color:var(--skip); }
+  #detail { overflow:auto; padding:18px 24px; }
+  #detail h2 { font-size:15px; margin:0 0 4px; }
+  .muted { color:var(--muted); }
+  .bubble { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0 16px; white-space:pre-wrap; word-break:break-word; }
+  .layer { background:var(--panel); border:1px solid var(--line); border-left-width:4px; border-radius:6px; margin:6px 0; }
+  .layer > summary { list-style:none; padding:8px 12px; display:flex; gap:12px; align-items:baseline; cursor:pointer; }
+  .layer > summary::-webkit-details-marker { display:none; }
+  .layer .name { font-weight:600; min-width:110px; text-transform:uppercase; font-size:12px; letter-spacing:.04em; }
+  .layer .st { flex:1; }
+  .layer.ok { border-left-color:var(--ok); } .layer.bad { border-left-color:var(--bad); } .layer.info { border-left-color:var(--info); }
+  .layer.warn { border-left-color:var(--warn); } .layer.skip { border-left-color:var(--skip); opacity:.75; }
+  .layer.pending { border-left-color:var(--line); border-style:dashed; opacity:.6; }
+  .layer.ok, .layer.bad, .layer.info, .layer.warn, .layer.skip, .layer.pending { color:var(--text); }
+  table.kv { border-collapse:collapse; width:100%; font-size:13px; margin:0 12px 10px; width:calc(100% - 24px); }
+  table.kv td { border-top:1px solid var(--line); padding:4px 6px; vertical-align:top; }
+  table.kv td:first-child { color:var(--muted); width:190px; }
+  table.kv pre { margin:0; white-space:pre-wrap; word-break:break-word; font:12px/1.4 ui-monospace, Consolas, monospace; }
+  #login { max-width:420px; margin:12vh auto; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:22px; }
+  #login input { width:100%; padding:8px 10px; margin:10px 0; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--text); }
+  button { padding:7px 14px; border-radius:6px; border:1px solid var(--line); background:var(--panel); color:var(--text); cursor:pointer; }
+  .err { color:var(--bad); margin-top:8px; }
+  .spin { display:inline-block; width:10px; height:10px; border:2px solid var(--info); border-right-color:transparent; border-radius:50%; animation:r .8s linear infinite; margin-right:6px; vertical-align:-1px; }
+  @keyframes r { to { transform:rotate(360deg); } }
+  @media (max-width: 760px) { main { grid-template-columns:1fr; height:auto; } #list { max-height:40vh; border-right:0; border-bottom:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <h2 style="margin:0 0 6px;font-size:16px">Hermes tower monitor</h2>
+  <div class="muted">Paste the tower's admin key. It stays in this browser tab only.</div>
+  <input id="key" type="password" autocomplete="off" placeholder="admin key">
+  <button id="go">Open monitor</button>
+  <div id="loginErr" class="err"></div>
+</div>
+<div id="app" hidden>
+  <header>
+    <h1><span id="live" class="dot"></span>Hermes tower monitor</h1>
+    <span class="muted" id="clock"></span>
+    <div class="stats" id="stats"></div>
+    <button id="logout" title="Forget the key in this tab">Lock</button>
+  </header>
+  <main>
+    <div id="list"></div>
+    <div id="detail"><div class="muted">Send a message from your local site. Each one shows up here as it runs.</div></div>
+  </main>
+</div>
+<script>
+"use strict";
+const ORDER = ["access","input_filter","pii_mask","cache","router","rag","mcp","system_prompt","agent","model","evals","observability"];
+const LABEL = {access:"Access", input_filter:"Input filter", pii_mask:"PII mask", cache:"Cache", router:"Router", rag:"RAG",
+  mcp:"MCP tools", system_prompt:"System prompt", agent:"Agent", model:"Model", evals:"Evals", observability:"Observability"};
+let key = sessionStorage.getItem("towerKey") || "";
+let done = [], live = [], lastSeq = 0, selected = null, pinned = false, timer = null;
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else e.setAttribute(k, v); }
+  for (const kid of kids) if (kid != null) e.append(kid);
+  return e;
+}
+function tone(layer, status) {
+  const s = String(status || "").toLowerCase();
+  if (s === "skipped" || s === "not cacheable") return "skip";
+  if (["deny","block","fail","no answer","all models failed"].includes(s) || s.startsWith("all models")) return "bad";
+  if (s === "hit" || s === "masked" || s === "slimmed" || s === "strong") return "info";
+  if (s === "flag" || s === "warn") return "warn";
+  return "ok";
+}
+function overall(r) {
+  if (r.status === "running") return ["running", "info"];
+  if (r.stopped_at === "error") return ["error", "bad"];
+  if (r.stopped_at === "access") return ["denied", "bad"];
+  if (r.stopped_at === "input_filter") return ["blocked", "bad"];
+  if (r.stopped_at === "cache") return ["cache hit", "info"];
+  if (r.stopped_at === "model" && !r.answered_by) return ["no model answer", "bad"];
+  if (r.evals === "fail") return ["evals failed", "warn"];
+  return ["answered", "ok"];
+}
+function fmtMs(ms) { return ms < 1000 ? ms + " ms" : (ms/1000).toFixed(1) + " s"; }
+function fmtTime(iso) { try { return new Date(iso).toLocaleTimeString(); } catch { return iso; } }
+function fmtVal(v) {
+  if (v == null) return "";
+  if (typeof v === "string") { try { const p = JSON.parse(v); if (typeof p === "object") return JSON.stringify(p, null, 2); } catch {} return v; }
+  return typeof v === "object" ? JSON.stringify(v, null, 2) : String(v);
+}
+
+async function poll() {
+  try {
+    const res = await fetch("/monitor/api?after=" + lastSeq, { headers: { Authorization: "Bearer " + key }, cache: "no-store" });
+    if (res.status === 403) { lock("That key isn't the admin key."); return; }
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    document.getElementById("live").className = "dot on";
+    for (const r of data.done) { if (r.seq > lastSeq) lastSeq = r.seq; done.push(r); }
+    if (done.length > 300) done = done.slice(-300);
+    live = data.live;
+    renderStats(data.stats); renderList();
+    if (!pinned) { const top = live[0] || done[done.length - 1]; if (top) selected = top.id; }
+    renderDetail();
+    document.getElementById("clock").textContent = "updated " + fmtTime(data.server_time);
+  } catch (e) {
+    document.getElementById("live").className = "dot";
+    document.getElementById("clock").textContent = "can't reach the tower on this address";
+  }
+}
+function renderStats(s) {
+  const box = document.getElementById("stats"); box.replaceChildren();
+  const items = [["requests today", s.requests_today], ["model calls today", s.model_calls_today + " / " + s.free_daily_limit],
+    ["cache hits", s.cache_hits_today], ["blocked or denied", s.blocked_today], ["evals failed", s.evals_failed_today], ["avg time", fmtMs(s.avg_ms_today)]];
+  for (const [label, val] of items) box.append(el("div", {class:"stat"}, el("b", {text:String(val)}), el("span", {text:label})));
+}
+function renderList() {
+  const box = document.getElementById("list"); box.replaceChildren();
+  const rows = [...live.sort((a,b)=>b.seq-a.seq), ...done.slice().reverse()];
+  if (!rows.length) { box.append(el("div", {class:"item muted", text:"No requests yet."})); return; }
+  for (const r of rows) {
+    const [label, t] = overall(r);
+    const msg = r.message || (r.layers || []).map(l => l.model_sees).find(Boolean) || (r.status === "running" ? "(waiting for the message)" : "(not read: stopped at " + r.stopped_at + ")");
+    const item = el("div", {class: "item" + (r.id === selected ? " sel" : "")},
+      el("div", {class:"top"}, el("span", {text: "#" + r.seq + " · " + fmtTime(r.started_at) + " · " + (r.role || "?") + (r.ms != null ? " · " + fmtMs(r.ms) : "")}),
+        el("span", {class:"tag " + t, text:label})),
+      el("div", {class:"msg", text: msg}),
+      r.status === "running" ? el("div", {class:"now"}, el("span", {class:"spin"}), r.now || "") : null);
+    item.onclick = () => { selected = r.id; pinned = true; renderList(); renderDetail(); };
+    box.append(item);
+  }
+}
+function renderDetail() {
+  const box = document.getElementById("detail");
+  const r = live.find(x => x.id === selected) || done.find(x => x.id === selected);
+  if (!r) return;
+  const open = new Set([...box.querySelectorAll("details[open]")].map(d => d.dataset.layer));
+  box.replaceChildren();
+  const [label, t] = overall(r);
+  box.append(el("h2", {}, "Request #" + r.seq + " ", el("span", {class:"tag " + t, text:label})));
+  const meta = [fmtTime(r.started_at), r.role ? "caller: " + r.role : null, r.sender ? "sender " + r.sender : null,
+    r.answered_by ? "answered by " + r.answered_by : null, r.model_calls != null ? r.model_calls + " model calls" : null,
+    r.tokens ? (r.tokens.prompt_tokens + r.tokens.completion_tokens) + " tokens" : null, r.ms != null ? fmtMs(r.ms) : null,
+    r.trace_id ? "trace " + r.trace_id.slice(0, 12) : null, r.error ? "error: " + r.error : null].filter(Boolean).join(" · ");
+  box.append(el("div", {class:"muted", text: meta}));
+  if (pinned) { const b = el("button", {text:"Follow newest", style:"margin-top:8px"}); b.onclick = () => { pinned = false; poll(); }; box.append(b); }
+  const msg = r.message || (r.layers || []).map(l => l.model_sees).find(Boolean);
+  box.append(el("div", {class:"muted", style:"margin-top:14px", text:"Message (as the model sees it, personal data masked)"}), el("div", {class:"bubble", text: msg || "…"}));
+  if (r.status !== "running") {
+    box.append(el("div", {class:"muted", text:"Reply" + (r.action && r.action !== "none" ? " · action: " + r.action : "")}), el("div", {class:"bubble", text: r.reply || "(no reply)"}));
+  } else {
+    box.append(el("div", {class:"now"}, el("span", {class:"spin"}), "Now: " + (r.now || "")));
+  }
+  const byName = {}; for (const l of r.layers || []) byName[l.layer] = l;
+  for (const name of ORDER) {
+    const l = byName[name];
+    const cls = l ? tone(name, l.status) : "pending";
+    const d = el("details", {class:"layer " + cls}); d.dataset.layer = name; if (open.has(name)) d.open = true;
+    d.append(el("summary", {}, el("span", {class:"name", text: LABEL[name]}), el("span", {class:"st " + (l ? cls : ""), text: l ? String(l.status) : (r.status === "running" ? "not reached yet" : "—")}),
+      l && l.why ? el("span", {class:"muted", text: l.why}) : null));
+    if (l) {
+      const tb = el("table", {class:"kv"});
+      for (const [k, v] of Object.entries(l)) { if (k === "layer" || k === "status") continue; tb.append(el("tr", {}, el("td", {text:k.replaceAll("_", " ")}), el("td", {}, el("pre", {text: fmtVal(v)})))); }
+      if (tb.childElementCount) d.append(tb); else d.append(el("div", {class:"muted", style:"padding:0 12px 10px", text:"No more details."}));
+    }
+    box.append(d);
+  }
+}
+function start() {
+  document.getElementById("login").hidden = true; document.getElementById("app").hidden = false;
+  poll(); clearInterval(timer); timer = setInterval(poll, 1500);
+}
+function lock(msg) {
+  clearInterval(timer); sessionStorage.removeItem("towerKey"); key = "";
+  document.getElementById("app").hidden = true; document.getElementById("login").hidden = false;
+  document.getElementById("loginErr").textContent = msg || "";
+}
+document.getElementById("go").onclick = () => { key = document.getElementById("key").value.trim(); if (!key) return; sessionStorage.setItem("towerKey", key); start(); };
+document.getElementById("key").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("go").click(); });
+document.getElementById("logout").onclick = () => lock("");
+if (key) start(); else lock("");
+</script>
+</body>
+</html>

@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import { env } from "@/env/server";
 
+import { getTowerConfig } from "./tower-config";
+
 /**
  * A plain `fetch` client for OpenRouter's OpenAI-compatible chat endpoint.
  * No SDK: one request shape, one response field we read.
@@ -19,7 +21,8 @@ export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
  * (400), and with reasoning on it ran past the 12 s limit on the site's long
  * instructions. Nemotron Ultra answered live in about 3-9 s.
  */
-export const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free";
+export const DEFAULT_OPENROUTER_MODEL =
+  "nvidia/nemotron-3-ultra-550b-a55b:free";
 /**
  * One attempt on this model when the primary fails in a retryable way or
  * refuses the request: the model the site used before 2026-12-15, known to
@@ -78,6 +81,8 @@ export type ChatCompletion = {
 
 type ChatOptions = {
   messages: ChatMessage[];
+  /** Who is talking (the conversation id); the tower uses it for per-sender limits. */
+  senderId?: string;
   /** Injected in tests; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
   /** Injected in tests so retries do not wait. */
@@ -248,7 +253,9 @@ async function runModel(
       const finish = parsed.success
         ? (parsed.data.choices?.[0]?.finish_reason ?? "none")
         : "unparsed";
-      const routed = parsed.success ? (parsed.data.model ?? "unknown") : "unknown";
+      const routed = parsed.success
+        ? (parsed.data.model ?? "unknown")
+        : "unknown";
       console.warn(
         `[agent] openrouter empty content (model ${routed}, finish ${finish}, attempt ${attempt})`,
       );
@@ -273,7 +280,9 @@ function isFallbackWorthy(error: unknown): error is OpenRouterError {
     return isRetryable(status) || isModelSpecific(status);
   }
   return (
-    error.code === "timeout" || error.code === "network" || error.code === "empty"
+    error.code === "timeout" ||
+    error.code === "network" ||
+    error.code === "empty"
   );
 }
 
@@ -287,6 +296,15 @@ function isFallbackWorthy(error: unknown): error is OpenRouterError {
 export async function chatCompletion(
   options: ChatOptions,
 ): Promise<ChatCompletion> {
+  const tower = await getTowerConfig();
+  if (tower) {
+    try {
+      return await towerCompletion(options, tower.url, tower.siteKey);
+    } catch (error) {
+      const code = error instanceof OpenRouterError ? reason(error) : "network";
+      console.warn(`[agent] tower failed (${code}), using OpenRouter directly`);
+    }
+  }
   const apiKey = env.OPENROUTER_API_KEY;
   if (!apiKey) {
     throw new OpenRouterError(
@@ -296,7 +314,9 @@ export async function chatCompletion(
   }
   const configured = env.OPENROUTER_MODEL ?? DEFAULT_OPENROUTER_MODEL;
   if (!isFreeModel(configured)) {
-    console.warn("[agent] OPENROUTER_MODEL is not a free model; using the default");
+    console.warn(
+      "[agent] OPENROUTER_MODEL is not a free model; using the default",
+    );
   }
   const model = isFreeModel(configured) ? configured : DEFAULT_OPENROUTER_MODEL;
   const ctx: Requester = {
@@ -318,7 +338,9 @@ export async function chatCompletion(
     // includes the free daily cap (429), so customers still get an answer.
     const paid = env.OPENROUTER_PAID_FALLBACK_MODEL;
     if (!paid || !isFallbackWorthy(error)) throw error;
-    console.warn(`[agent] openrouter paid fallback to ${paid} (${reason(error)})`);
+    console.warn(
+      `[agent] openrouter paid fallback to ${paid} (${reason(error)})`,
+    );
     ctx.timeoutMs = ctx.fallbackTimeoutMs;
     return runModel(ctx, paid, 1);
   }
@@ -351,6 +373,75 @@ async function runFreeModels(
     }
   }
   throw lastError;
+}
+
+/** The tower runs several layers and may call tools, so it gets more time. */
+export const TOWER_TIMEOUT_MS = 45_000;
+
+/**
+ * One completion through the agent tower (tools/agent-tower). The tower picks
+ * the free model itself and answers in the same OpenAI format.
+ */
+export async function towerCompletion(
+  options: ChatOptions,
+  baseUrl: string,
+  key: string,
+): Promise<ChatCompletion> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(),
+    options.timeoutMs ?? TOWER_TIMEOUT_MS,
+  );
+  try {
+    const response = await fetchImpl(
+      `${baseUrl.replace(/\/+$/, "")}/v1/chat/completions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "tower",
+          messages: options.messages,
+          user: options.senderId,
+        }),
+        signal: controller.signal,
+      },
+    );
+    const body: unknown = await response.json().catch(() => null);
+    if (response.status >= 400) {
+      throw new OpenRouterError(
+        "http",
+        "Tower request failed.",
+        response.status,
+      );
+    }
+    const parsed = responseSchema.safeParse(body);
+    const content = parsed.success
+      ? parsed.data.choices?.[0]?.message.content?.trim()
+      : undefined;
+    if (!content) {
+      throw new OpenRouterError("empty", "Tower returned no content.");
+    }
+    return {
+      content,
+      model: parsed.success ? (parsed.data.model ?? null) : null,
+      attempts: 1,
+    };
+  } catch (error) {
+    if (error instanceof OpenRouterError) throw error;
+    if (controller.signal.aborted) {
+      throw new OpenRouterError("timeout", "Tower request timed out.");
+    }
+    throw new OpenRouterError(
+      "network",
+      error instanceof Error ? error.message : "Network error.",
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;

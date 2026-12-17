@@ -250,7 +250,7 @@ export type Thread = {
 
 export type TurnDeps = {
   loadThread: (conversationId: string) => Promise<Thread | null>;
-  chat: (messages: ChatMessage[]) => Promise<ChatCompletion>;
+  chat: (messages: ChatMessage[], senderId?: string) => Promise<ChatCompletion>;
   getTimezone: () => Promise<string>;
   listSlots: (days: number) => Promise<ListedSlots>;
   book: (
@@ -295,7 +295,7 @@ async function loadThreadFromDb(
 
 const defaultDeps: TurnDeps = {
   loadThread: loadThreadFromDb,
-  chat: (messages) => chatCompletion({ messages }),
+  chat: (messages, senderId) => chatCompletion({ messages, senderId }),
   getTimezone: async () =>
     (await getBookingSettings(db)).timezone || DEFAULT_BUSINESS_TIMEZONE,
   listSlots: (days) => listAvailableSlots(db, { days }),
@@ -521,7 +521,7 @@ export async function runAgentTurn(
     purpose: ModelCallRecord["purpose"],
     payload: ChatMessage[],
   ): Promise<string> => {
-    const completion = await deps.chat(payload);
+    const completion = await deps.chat(payload, thread.conversation.id);
     calls.push({
       purpose,
       model: completion.model,

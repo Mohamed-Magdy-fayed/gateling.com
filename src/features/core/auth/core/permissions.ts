@@ -56,6 +56,7 @@ const EMPLOYEE_BLOCKED_SCREENS = new Set<ScreenKey>([
   "leads",
   "bookings",
   "blog-posts",
+  "ai-monitor",
   // `sales` is deliberately absent: operators are employees and work the
   // pipeline. Export and bulk actions stay admin-only in the sales router.
 ]);

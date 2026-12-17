@@ -8,6 +8,7 @@ import solutionsIndexEn from "@/app/(landing-pages)/solutions/_translations/solu
 import deliverySolutionsEn from "@/app/(landing-pages)/solutions/delivery/_translations/delivery-en";
 import workEn from "@/app/(landing-pages)/work/_translations/work-en";
 import authEn from "@/features/core/auth/translations/auth-en";
+import agentMonitorEn from "@/features/system/agent-monitor/translations/agent-monitor-en";
 import discoveryEn from "@/features/system/discovery/translations/discovery-en";
 import inboxEn from "@/features/system/inbox/translations/inbox-en";
 import opsEn from "@/features/system/ops/translations/ops-en";
@@ -555,6 +556,7 @@ export default {
     navBookings: "Bookings",
     navSubscribers: "Subscribers",
     navChats: "Chats",
+    navAiMonitor: "AI monitor",
     navUsers: "Users",
     navBranches: "Branches",
     navSettings: "Settings",
@@ -572,6 +574,7 @@ export default {
     breadcrumbBookings: "Bookings",
     breadcrumbSubscribers: "Subscribers",
     breadcrumbChats: "Chats",
+    breadcrumbAiMonitor: "AI monitor",
     breadcrumbUsers: "Users",
     breadcrumbBranches: "Branches",
     breadcrumbSettings: "Settings",
@@ -713,7 +716,7 @@ export default {
       "The most open consultation slots per day the WhatsApp booking bot may offer (earliest first). The bot never sees more.",
     settingName00023: "Agent Replies Per Customer Per Day",
     settingDesc00023:
-      "The most AI replies one customer (WhatsApp number or website visitor) can get per day. Past it they receive a fixed \"leave your details\" reply.",
+      'The most AI replies one customer (WhatsApp number or website visitor) can get per day. Past it they receive a fixed "leave your details" reply.',
     settingName00024: "Agent Requests Per Day (All Customers)",
     settingDesc00024:
       "The most AI model requests the customer agent may make per day across all customers (the free tier is about 1,000). Past it everyone receives the fixed reply until tomorrow.",
@@ -723,6 +726,18 @@ export default {
     settingName00026: "AI Agent Answers WhatsApp",
     settingDesc00026:
       "When active, the AI agent answers customers who message the business WhatsApp number. When inactive, their messages are forwarded to Hermes instead. Your own number always goes to Hermes.",
+    settingName00027: 'Agent "Still Working" Notice After (Seconds)',
+    settingDesc00027:
+      'Seconds the AI may take on a reply before the customer gets the "still working on it" message. Raise it if that message often arrives just before the reply; 0 turns it off.',
+    settingName00028: "Agent Tower Address",
+    settingDesc00028:
+      "Address of the agent tower on your PC (its tunnel, https). When active and both tower keys are set, the site AI answers through the tower; otherwise it calls OpenRouter directly.",
+    settingName00029: "Agent Tower Site Key",
+    settingDesc00029:
+      "The key the site sends with every customer message to the tower. Stored encrypted and never shown again. Rotate it from the AI monitor page.",
+    settingName00030: "Agent Tower Admin Key",
+    settingDesc00030:
+      "The tower's admin key, used by the AI monitor and to rotate the keys. Stored encrypted and never shown again.",
     settingsSecretSet: "Set (hidden)",
     settingsSecretNotSet: "Not set",
     settingsSecretPlaceholder: "Paste a new value to replace the stored one",
@@ -1334,6 +1349,7 @@ export default {
   ...aboutEn,
   ...discoveryEn,
   ...opsEn,
+  ...agentMonitorEn,
   ...salesEn,
   ...inboxEn,
 } as const satisfies LanguageMessages;

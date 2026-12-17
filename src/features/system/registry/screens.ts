@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Activity,
   Briefcase,
   Building2,
   CalendarClock,
@@ -28,6 +29,7 @@ type NavTranslationKey =
   | "navTestimonials"
   | "navLeads"
   | "navChats"
+  | "navAiMonitor"
   | "navSales"
   | "navSalesToday"
   | "navSalesLeads"
@@ -48,6 +50,7 @@ type BreadcrumbTranslationKey =
   | "breadcrumbTestimonials"
   | "breadcrumbLeads"
   | "breadcrumbChats"
+  | "breadcrumbAiMonitor"
   | "breadcrumbSales"
   | "breadcrumbSalesToday"
   | "breadcrumbSalesLeads"
@@ -140,6 +143,16 @@ export const SYSTEM_SCREEN_DEFINITIONS: SystemScreenRecord[] = [
     Icon: MessageCircle,
     navTranslationKey: "navChats",
     breadcrumbTranslationKey: "breadcrumbChats",
+  },
+  {
+    // Live view of the agent tower on the owner's PC. Admin only: the page's
+    // query is adminProcedure and employees are blocked in permissions.ts.
+    key: "ai-monitor",
+    href: "/ai-monitor",
+    pathPrefixes: ["/ai-monitor"],
+    Icon: Activity,
+    navTranslationKey: "navAiMonitor",
+    breadcrumbTranslationKey: "breadcrumbAiMonitor",
   },
   {
     // Internal outbound sales pipeline. Registering the `/sales` prefix here is

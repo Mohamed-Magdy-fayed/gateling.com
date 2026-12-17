@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { LOCALE_COOKIE_NAME } from "@/features/core/i18n/lib";
+import { agentMonitorRouter } from "@/features/system/agent-monitor/server/router";
 import { apiKeysRouter } from "@/features/system/api-keys/server/router";
 import { dashboardRouter } from "@/features/system/dashboard/server";
 import { discoveryRouter } from "@/features/system/discovery/server/router";
@@ -83,6 +84,7 @@ export const appRouter = createTRPCRouter({
   inbox: inboxRouter,
   leads: leadsRouter,
   ops: opsRouter,
+  agentMonitor: agentMonitorRouter,
   sales: salesRouter,
   servicesMgmt: servicesMgmtRouter,
   settings: settingsRouter,
