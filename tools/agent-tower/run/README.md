@@ -29,14 +29,14 @@ Hermes' own `/health` is now only on `127.0.0.1:8090`; on the public address, `/
 
 **WhatsApp to Hermes needs the tower running.** If the tower is down, gateling.com's forwards to Hermes fail until it's back; gateling.com retries them through Inngest.
 
-The local test site (`127.0.0.1:3000`) and Inngest (`127.0.0.1:8288`) run from `G:\apps\gateling.com`, and this file doesn't start them.
+The local test site (`127.0.0.1:3000`) and Inngest (`127.0.0.1:8288`) run from `G:\apps\gateling.com`, and this file doesn't start them. The test site gets its settings from `run\site.env` (a copy of the test `.env.local`, pointing at the Neon test branch), passed only to the site process so the folder's own `.env.local` stays as it is.
 
 ## Folders
 
 - `..\` (`tools\agent-tower`): the tower code.
 - `..\.venv\`: the tower's Python packages.
 - `..\data\`: the answer cache, traces, the request log, the embedding model (`fastembed_cache`), and `keys.json` after a key rotation. Git ignores it.
-- `run\` (this folder): the start files, `switch-fixed-domain.ps1`, `tower-keys.txt`, `public-url.txt` and `logs\`. Git ignores the keys, the address and the logs.
+- `run\` (this folder): the start files, `switch-fixed-domain.ps1`, `tower-keys.txt`, `public-url.txt`, `site.env` and `logs\`. Git ignores the keys, the address, `site.env` and the logs.
 
 ## Keys
 
