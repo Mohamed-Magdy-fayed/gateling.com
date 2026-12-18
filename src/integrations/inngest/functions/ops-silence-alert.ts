@@ -15,7 +15,7 @@ import { getContactEmail } from "./booking-helpers";
  * Email only: the site holds no WhatsApp credentials by design.
  */
 export const opsSilenceAlert = inngest.createFunction(
-  { id: "ops-silence-alert", triggers: [{ cron: "*/5 * * * *" }] },
+  { id: "ops-silence-alert", triggers: [{ cron: "0 * * * *" }] },
   async ({ step }) => {
     const silent = await step.run("find-silent-sources", async () =>
       (await findUnalertedSilentSources(db)).map((s) => ({
